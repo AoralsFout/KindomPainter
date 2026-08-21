@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import type { WorldBranch } from '@/domain/model';
+import { makeEmptyProjectFixture } from '@/domain/testing/projectFixtures';
+import { useProjectStore } from './project';
+
+describe('project store', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+    });
+
+    it('starts from a serializable empty project and its root branch', () => {
+        const store = useProjectStore();
+
+        expect(store.project.countries).toEqual([]);
+        expect(store.activeBranch?.id).toBe(store.project.rootBranchId);
+        expect(() => JSON.stringify(store.project)).not.toThrow();
+    });
+
+    it('switches branches without putting session state into the project file', () => {
+        const store = useProjectStore();
+        const alternate: WorldBranch = {
+            id: 'branch:alternate',
+            name: '另一条世界线',
+            parent: { branchId: 'branch:root', forkAt: { year: 100 } },
+            events: [],
+        };
+        const project = makeEmptyProjectFixture({
+            branches: [
+                { id: 'branch:root', name: '主世界线', events: [] },
+                alternate,
+            ],
+        });
+        store.replaceProject(project);
+
+        store.selectBranch(alternate.id);
+
+        expect(store.activeBranch).toEqual(alternate);
+        expect(JSON.parse(JSON.stringify(store.project))).not.toHaveProperty('activeBranchId');
+        expect(JSON.parse(JSON.stringify(store.project))).not.toHaveProperty('currentDate');
+    });
+
+    it('does not change context when a branch or date is invalid', () => {
+        const store = useProjectStore();
+        const originalBranchId = store.activeBranchId;
+        const originalDate = { ...store.currentDate };
+
+        expect(() => store.selectBranch('branch:missing')).toThrow('分支不存在');
+        expect(() => store.setCurrentDate({ year: 1.5 })).toThrow('年份必须是安全整数');
+        expect(store.activeBranchId).toBe(originalBranchId);
+        expect(store.currentDate).toEqual(originalDate);
+    });
+
+    it('resets editing context when replacing the project', () => {
+        const store = useProjectStore();
+        store.setCurrentDate({ year: -800 });
+
+        const next = makeEmptyProjectFixture({
+            id: 'project:next',
+            rootBranchId: 'branch:next-root',
+            branches: [{ id: 'branch:next-root', name: '新主线', events: [] }],
+        });
+        store.replaceProject(next);
+
+        expect(store.activeBranchId).toBe('branch:next-root');
+        expect(store.currentDate).toEqual({ year: 0 });
+    });
+});

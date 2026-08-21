@@ -1,0 +1,64 @@
+import { computed, ref } from 'vue';
+import { defineStore } from 'pinia';
+import { validateWorldProject, WorldProjectCodecError } from '@/domain/codec';
+import type { EntityId, WorldDate, WorldProject } from '@/domain/model';
+import { createEmptyWorldProject, type CreateWorldProjectInput } from '@/domain/project';
+import { isValidWorldDate } from '@/domain/timeline';
+
+export const useProjectStore = defineStore('project', () => {
+    // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
+    const project = ref<WorldProject>(createEmptyWorldProject());
+    const activeBranchId = ref<EntityId>(project.value.rootBranchId);
+    const currentDate = ref<WorldDate>({ year: 0 });
+
+    const rootBranch = computed(() => (
+        project.value.branches.find((branch) => branch.id === project.value.rootBranchId)
+    ));
+
+    const activeBranch = computed(() => (
+        project.value.branches.find((branch) => branch.id === activeBranchId.value)
+        ?? rootBranch.value
+    ));
+
+    function replaceProject(nextProject: WorldProject): void {
+        const result = validateWorldProject(nextProject);
+        if (!result.valid) {
+            throw new WorldProjectCodecError(
+                'invalid-project',
+                '无法载入无效项目',
+                result.issues,
+            );
+        }
+
+        project.value = nextProject;
+        activeBranchId.value = nextProject.rootBranchId;
+        currentDate.value = { year: 0 };
+    }
+
+    function createNewProject(input: CreateWorldProjectInput = {}): void {
+        replaceProject(createEmptyWorldProject(input));
+    }
+
+    function selectBranch(branchId: EntityId): void {
+        const branchExists = project.value.branches.some((branch) => branch.id === branchId);
+        if (!branchExists) throw new Error(`分支不存在：${branchId}`);
+        activeBranchId.value = branchId;
+    }
+
+    function setCurrentDate(date: WorldDate): void {
+        if (!isValidWorldDate(date)) throw new Error('年份必须是安全整数');
+        currentDate.value = { ...date };
+    }
+
+    return {
+        project,
+        activeBranchId,
+        currentDate,
+        rootBranch,
+        activeBranch,
+        replaceProject,
+        createNewProject,
+        selectBranch,
+        setCurrentDate,
+    };
+});
