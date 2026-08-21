@@ -27,3 +27,13 @@ npm run dev
 ```sh
 npm run build
 ```
+
+### 研发验收
+
+开发任务与当前状态记录在 [`docs/动态开发计划.md`](docs/动态开发计划.md)。每个小任务完成后先执行针对性测试，再执行统一检查：
+
+```sh
+npm run check
+```
+
+该命令依次运行 Vitest、TypeScript 类型检查和生产构建。验收通过并同步更新动态计划后，为该任务创建一个独立 Git 提交。
