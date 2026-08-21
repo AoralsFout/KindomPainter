@@ -28,4 +28,13 @@ describe('editor store', () => {
         store.setTerrainMeshQuality('high');
         expect(store.terrainMeshQuality).toBe('high');
     });
+
+    it('opens right-side settings without changing the active map tool', () => {
+        const store = useEditorStore();
+
+        store.openRightPanelTab('terrain');
+
+        expect(store.rightPanelTab).toBe('terrain');
+        expect(store.activeTool).toBe('cursor');
+    });
 });

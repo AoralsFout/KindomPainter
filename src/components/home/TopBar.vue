@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useProjectStore } from '@/stores/project';
+import { useEditorStore } from '@/stores/editor';
+import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 
-const projectStore = useProjectStore();
-const seed = computed(() => projectStore.project.terrain.seed);
-
-const randomizeSeed = () => {
-    projectStore.replaceTerrainConfig({
-        ...projectStore.project.terrain,
-        seed: String(Math.floor(Math.random() * 1_000_000_000)),
-    });
-};
+const editorStore = useEditorStore();
+const terrainSettings = useTerrainSettingsStore();
+const seed = computed(() => terrainSettings.effectiveTerrain.seed);
 </script>
 
 <template>
@@ -19,9 +14,12 @@ const randomizeSeed = () => {
             王国绘师<span class="app-subtitle">Kingdom Painter</span>
         </h1>
         <div class="top-actions">
+            <span v-if="terrainSettings.hasChanges" class="preview-badge">预览中</span>
             <span class="seed-label">种子</span>
             <code class="seed-value">{{ seed }}</code>
-            <button class="ghost-btn" @click="randomizeSeed">重新生成地图</button>
+            <button class="ghost-btn" @click="editorStore.openRightPanelTab('terrain')">
+                地形设置
+            </button>
         </div>
     </header>
 </template>
@@ -62,10 +60,22 @@ const randomizeSeed = () => {
 }
 
 .seed-value {
+    max-width: 12vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 0.72vw;
     background: rgba(0, 0, 0, 0.06);
     padding: 0.2vw 0.5vw;
     border-radius: 0.3vw;
     color: #374151;
+}
+
+.preview-badge {
+    font-size: 0.64vw;
+    color: #8a5313;
+    background: #fff2cc;
+    border: 1px solid #e8c76a;
+    border-radius: 999px;
+    padding: 0.14vw 0.45vw;
 }
 </style>

@@ -1,5 +1,6 @@
 // 底部工具栏的可用工具
 export type ToolId = 'cursor' | 'country' | 'facility' | 'path' | 'arrow';
+export type RightPanelTab = 'inspector' | 'terrain' | 'display';
 
 export interface ToolDef {
     id: ToolId;

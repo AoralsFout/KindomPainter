@@ -8,12 +8,14 @@ import type {
     ArrowBrushOptions,
     FacilityBrushOptions,
     PathBrushOptions,
+    RightPanelTab,
     ToolId,
 } from '@/types/editor';
 
 // 编辑器瞬态状态：当前工具和尚未进入领域模型的显示选项。
 export const useEditorStore = defineStore('editor', () => {
     const activeTool = ref<ToolId>('cursor');
+    const rightPanelTab = ref<RightPanelTab>('inspector');
     const terrainMeshQuality = ref<TerrainMeshQuality>(DEFAULT_TERRAIN_MESH_QUALITY);
 
     const facility = reactive<FacilityBrushOptions>({ color: '#e89b3c', size: 1, shape: 'circle' });
@@ -28,13 +30,19 @@ export const useEditorStore = defineStore('editor', () => {
         terrainMeshQuality.value = quality;
     };
 
+    const openRightPanelTab = (tab: RightPanelTab) => {
+        rightPanelTab.value = tab;
+    };
+
     return {
         activeTool,
+        rightPanelTab,
         terrainMeshQuality,
         facility,
         path,
         arrow,
         selectTool,
         setTerrainMeshQuality,
+        openRightPanelTab,
     };
 });

@@ -1,123 +1,359 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { TOOL_LIST, type FacilityShape, type PathLineStyle } from '@/types/editor';
+import {
+    TOOL_LIST,
+    type FacilityShape,
+    type PathLineStyle,
+    type RightPanelTab,
+} from '@/types/editor';
 import { useEditorStore } from '@/stores/editor';
+import { useTerrainSettingsStore } from '@/stores/terrainSettings';
+import type { TerrainMeshQuality } from '@/terrain/quality';
 
-const store = useEditorStore();
-const { activeTool } = storeToRefs(store);
+const editorStore = useEditorStore();
+const terrainSettings = useTerrainSettingsStore();
+const { activeTool, rightPanelTab, terrainMeshQuality } = storeToRefs(editorStore);
+const activeToolDef = computed(() => TOOL_LIST.find((tool) => tool.id === activeTool.value)!);
+const seedInput = ref(terrainSettings.effectiveTerrain.seed);
+const statusMessage = ref('');
+const errorMessage = ref('');
+const needsHistoryDecision = ref(false);
 
-const activeToolDef = computed(() => TOOL_LIST.find((t) => t.id === activeTool.value)!);
-
+const TABS: { id: RightPanelTab; label: string }[] = [
+    { id: 'inspector', label: '检查器' },
+    { id: 'terrain', label: '地形' },
+    { id: 'display', label: '显示' },
+];
 const SHAPES: { value: FacilityShape; label: string }[] = [
     { value: 'circle', label: '圆形' },
     { value: 'square', label: '方形' },
     { value: 'triangle', label: '三角' },
 ];
-
 const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
     { value: 'solid', label: '实线' },
     { value: 'dashed', label: '虚线' },
 ];
+const QUALITY_OPTIONS: { value: TerrainMeshQuality; label: string; detail: string }[] = [
+    { value: 'draft', label: '草图', detail: '160×112' },
+    { value: 'standard', label: '标准', detail: '320×224' },
+    { value: 'high', label: '高精度', detail: '640×448' },
+];
+
+function ensurePreview(): void {
+    if (!terrainSettings.isPreviewing) terrainSettings.beginPreview();
+}
+
+function openTab(tab: RightPanelTab): void {
+    editorStore.openRightPanelTab(tab);
+    if (tab === 'terrain') ensurePreview();
+}
+
+watch(rightPanelTab, (tab) => {
+    if (tab === 'terrain') ensurePreview();
+});
+
+watch(
+    () => terrainSettings.effectiveTerrain.seed,
+    (seed) => {
+        seedInput.value = seed;
+    },
+    { immediate: true },
+);
+
+function updateTerrainNumber(
+    key: 'seaLevel' | 'noiseScale' | 'mountainScale' | 'mountainMaskRange',
+    value: number,
+): void {
+    ensurePreview();
+    errorMessage.value = '';
+    statusMessage.value = '';
+    terrainSettings.updateDraft({
+        ...terrainSettings.effectiveTerrain,
+        [key]: value,
+    });
+}
+
+const seaLevel = computed({
+    get: () => terrainSettings.effectiveTerrain.seaLevel,
+    set: (value: number) => updateTerrainNumber('seaLevel', value),
+});
+const noiseScale = computed({
+    get: () => terrainSettings.effectiveTerrain.noiseScale,
+    set: (value: number) => updateTerrainNumber('noiseScale', value),
+});
+const mountainScale = computed({
+    get: () => terrainSettings.effectiveTerrain.mountainScale,
+    set: (value: number) => updateTerrainNumber('mountainScale', value),
+});
+const mountainMaskRange = computed({
+    get: () => terrainSettings.effectiveTerrain.mountainMaskRange,
+    set: (value: number) => updateTerrainNumber('mountainMaskRange', value),
+});
+
+function previewSeed(): void {
+    const seed = seedInput.value.trim();
+    if (!seed) {
+        errorMessage.value = '种子不能为空';
+        statusMessage.value = '';
+        return;
+    }
+    ensurePreview();
+    terrainSettings.updateDraft({ ...terrainSettings.effectiveTerrain, seed });
+    seedInput.value = seed;
+    errorMessage.value = '';
+    statusMessage.value = '种子预览已更新';
+}
+
+function randomizeSeed(): void {
+    seedInput.value = String(Math.floor(Math.random() * 1_000_000_000));
+    previewSeed();
+}
+
+async function copySeed(): Promise<void> {
+    try {
+        if (!navigator.clipboard) throw new Error('clipboard unavailable');
+        await navigator.clipboard.writeText(terrainSettings.effectiveTerrain.seed);
+        errorMessage.value = '';
+        statusMessage.value = '种子已复制';
+    } catch {
+        statusMessage.value = '';
+        errorMessage.value = '无法访问剪贴板，请手动复制';
+    }
+}
+
+function applyPreview(): void {
+    const result = terrainSettings.applyPreview();
+    if (result.status === 'requires-history-decision') {
+        needsHistoryDecision.value = true;
+        statusMessage.value = '';
+        return;
+    }
+    needsHistoryDecision.value = false;
+    statusMessage.value = '地形设置已应用';
+}
+
+function discardPreview(): void {
+    terrainSettings.discardPreview();
+    seedInput.value = terrainSettings.effectiveTerrain.seed;
+    needsHistoryDecision.value = false;
+    errorMessage.value = '';
+    statusMessage.value = '已放弃地形预览';
+}
+
+function createNewWorldFromPreview(): void {
+    terrainSettings.applyPreviewToNewWorld();
+    needsHistoryDecision.value = false;
+    statusMessage.value = '已从预览创建新世界';
+}
+
+function retainHistoryAndApply(): void {
+    terrainSettings.applyPreviewWithHistoryReprojection();
+    needsHistoryDecision.value = false;
+    statusMessage.value = '已保留历史并应用地形；旧领土可能落入水域';
+}
 </script>
 
 <template>
     <aside class="right-panel panel">
-        <header class="panel-header">
-            <h2>工具设置</h2>
-            <span class="tool-name">{{ activeToolDef.label }}</span>
-        </header>
+        <nav class="panel-tabs" aria-label="右侧面板">
+            <button
+                v-for="tab in TABS"
+                :key="tab.id"
+                type="button"
+                :class="{ active: rightPanelTab === tab.id }"
+                @click="openTab(tab.id)"
+            >
+                {{ tab.label }}
+            </button>
+        </nav>
 
-        <!-- 浏览工具没有可配置项。 -->
-        <div v-if="activeTool === 'cursor'" class="empty-tip">
-            <p class="tip-main">{{ activeToolDef.hint }}</p>
-            <p class="tip-sub">浏览模式不会修改世界</p>
-        </div>
+        <template v-if="rightPanelTab === 'inspector'">
+            <header class="panel-header">
+                <h2>工具设置</h2>
+                <span class="tool-name">{{ activeToolDef.label }}</span>
+            </header>
+
+            <div v-if="activeTool === 'cursor'" class="empty-tip">
+                <p class="tip-main">{{ activeToolDef.hint }}</p>
+                <p class="tip-sub">浏览模式不会修改世界</p>
+            </div>
+
+            <template v-else>
+                <p class="tool-hint">{{ activeToolDef.hint }}</p>
+
+                <section v-if="activeTool === 'country'" class="prop-group">
+                    <div class="rule-card">
+                        <strong>连通区域覆盖</strong>
+                        <p>先创建或选择国家，再从同一连通领土内起笔并回到该区域。</p>
+                        <p>国家代表色由系统自动分配；完成画线后会先预览，不会立即修改历史。</p>
+                    </div>
+                </section>
+
+                <section v-else-if="activeTool === 'facility'" class="prop-group">
+                    <label class="prop-row">
+                        <span class="prop-label">标记颜色</span>
+                        <input v-model="editorStore.facility.color" type="color" class="color-input" />
+                    </label>
+                    <label class="prop-row">
+                        <span class="prop-label">标记尺寸</span>
+                        <input v-model.number="editorStore.facility.size" type="range" min="0.5" max="3" step="0.1" />
+                        <span class="prop-value">{{ editorStore.facility.size.toFixed(1) }}</span>
+                    </label>
+                    <div class="prop-row">
+                        <span class="prop-label">标记形状</span>
+                        <div class="segmented">
+                            <button
+                                v-for="shape in SHAPES"
+                                :key="shape.value"
+                                type="button"
+                                class="seg-btn"
+                                :class="{ active: editorStore.facility.shape === shape.value }"
+                                @click="editorStore.facility.shape = shape.value"
+                            >
+                                {{ shape.label }}
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section v-else-if="activeTool === 'path'" class="prop-group">
+                    <label class="prop-row">
+                        <span class="prop-label">路径颜色</span>
+                        <input v-model="editorStore.path.color" type="color" class="color-input" />
+                    </label>
+                    <label class="prop-row">
+                        <span class="prop-label">路径宽度</span>
+                        <input v-model.number="editorStore.path.width" type="range" min="1" max="10" step="0.5" />
+                        <span class="prop-value">{{ editorStore.path.width.toFixed(1) }}</span>
+                    </label>
+                    <div class="prop-row">
+                        <span class="prop-label">线条样式</span>
+                        <div class="segmented">
+                            <button
+                                v-for="style in LINE_STYLES"
+                                :key="style.value"
+                                type="button"
+                                class="seg-btn"
+                                :class="{ active: editorStore.path.style === style.value }"
+                                @click="editorStore.path.style = style.value"
+                            >
+                                {{ style.label }}
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section v-else class="prop-group">
+                    <label class="prop-row">
+                        <span class="prop-label">箭头颜色</span>
+                        <input v-model="editorStore.arrow.color" type="color" class="color-input" />
+                    </label>
+                    <label class="prop-row">
+                        <span class="prop-label">线宽</span>
+                        <input v-model.number="editorStore.arrow.width" type="range" min="1" max="10" step="0.5" />
+                        <span class="prop-value">{{ editorStore.arrow.width.toFixed(1) }}</span>
+                    </label>
+                    <label class="prop-row">
+                        <span class="prop-label">箭头大小</span>
+                        <input v-model.number="editorStore.arrow.headSize" type="range" min="0.5" max="2.5" step="0.1" />
+                        <span class="prop-value">{{ editorStore.arrow.headSize.toFixed(1) }}</span>
+                    </label>
+                </section>
+            </template>
+        </template>
+
+        <template v-else-if="rightPanelTab === 'terrain'">
+            <header class="panel-header">
+                <h2>地形设置</h2>
+                <span v-if="terrainSettings.hasChanges" class="preview-label">未应用</span>
+            </header>
+
+            <form class="settings-section" @submit.prevent="previewSeed">
+                <h3>世界种子</h3>
+                <label class="stacked-field">
+                    <span>种子文本</span>
+                    <input v-model="seedInput" type="text" aria-label="种子文本" autocomplete="off" />
+                </label>
+                <div class="button-row">
+                    <button class="primary-btn" type="submit">预览种子</button>
+                    <button class="ghost-btn" type="button" @click="randomizeSeed">随机</button>
+                    <button class="ghost-btn" type="button" @click="copySeed">复制</button>
+                </div>
+            </form>
+
+            <section class="settings-section">
+                <h3>生成参数</h3>
+                <label class="slider-field">
+                    <span>海平面</span>
+                    <input v-model.number="seaLevel" type="range" min="0.05" max="0.8" step="0.01" />
+                    <output>{{ seaLevel.toFixed(2) }}</output>
+                </label>
+                <label class="slider-field">
+                    <span>地貌尺度</span>
+                    <input v-model.number="noiseScale" type="range" min="0.001" max="0.02" step="0.001" />
+                    <output>{{ noiseScale.toFixed(3) }}</output>
+                </label>
+                <label class="slider-field">
+                    <span>山脉密度</span>
+                    <input v-model.number="mountainScale" type="range" min="1" max="10" step="0.25" />
+                    <output>{{ mountainScale.toFixed(2) }}</output>
+                </label>
+                <label class="slider-field">
+                    <span>海岸过渡</span>
+                    <input v-model.number="mountainMaskRange" type="range" min="0.05" max="0.5" step="0.01" />
+                    <output>{{ mountainMaskRange.toFixed(2) }}</output>
+                </label>
+            </section>
+
+            <p v-if="errorMessage" class="message error" role="alert">{{ errorMessage }}</p>
+            <p v-if="statusMessage" class="message success" role="status">{{ statusMessage }}</p>
+
+            <div v-if="needsHistoryDecision" class="history-warning" role="alert">
+                <strong>这个世界已有创作内容</strong>
+                <p>改变海岸可能让旧领土落入水域。推荐创建新世界；保留历史需要明确接受重新投影风险。</p>
+                <button class="primary-btn" type="button" @click="createNewWorldFromPreview">
+                    创建新世界并应用
+                </button>
+                <button class="danger-btn" type="button" @click="retainHistoryAndApply">
+                    保留历史并重新投影
+                </button>
+            </div>
+
+            <div class="apply-row">
+                <button
+                    class="primary-btn"
+                    type="button"
+                    :disabled="!terrainSettings.hasChanges"
+                    @click="applyPreview"
+                >
+                    应用预览
+                </button>
+                <button class="ghost-btn" type="button" @click="discardPreview">放弃预览</button>
+            </div>
+        </template>
 
         <template v-else>
-            <p class="tool-hint">{{ activeToolDef.hint }}</p>
-
-            <!-- 国家颜色由系统分配，边界工具没有笔刷参数。 -->
-            <section v-if="activeTool === 'country'" class="prop-group">
-                <div class="rule-card">
-                    <strong>连通区域覆盖</strong>
-                    <p>先创建或选择国家，再从同一连通领土内起笔并回到该区域。</p>
-                    <p>国家代表色由系统自动分配；完成画线后会先预览，不会立即修改历史。</p>
+            <header class="panel-header">
+                <h2>显示设置</h2>
+            </header>
+            <section class="settings-section">
+                <h3>地形模型精度</h3>
+                <p class="setting-note">只影响本机显示和性能，不改变领土格网或历史。</p>
+                <button
+                    v-for="quality in QUALITY_OPTIONS"
+                    :key="quality.value"
+                    type="button"
+                    class="quality-option"
+                    :class="{ active: terrainMeshQuality === quality.value }"
+                    @click="editorStore.setTerrainMeshQuality(quality.value)"
+                >
+                    <span>{{ quality.label }}</span>
+                    <small>{{ quality.detail }}</small>
+                </button>
+                <div class="precision-note">
+                    领土格网固定为 1024×716，不随这里的选项变化。
                 </div>
-            </section>
-
-            <!-- 设施标签 -->
-            <section v-else-if="activeTool === 'facility'" class="prop-group">
-                <label class="prop-row">
-                    <span class="prop-label">标记颜色</span>
-                    <input v-model="store.facility.color" type="color" class="color-input" />
-                </label>
-                <label class="prop-row">
-                    <span class="prop-label">标记尺寸</span>
-                    <input v-model.number="store.facility.size" type="range" min="0.5" max="3" step="0.1" />
-                    <span class="prop-value">{{ store.facility.size.toFixed(1) }}</span>
-                </label>
-                <div class="prop-row">
-                    <span class="prop-label">标记形状</span>
-                    <div class="segmented">
-                        <button
-                            v-for="shape in SHAPES"
-                            :key="shape.value"
-                            type="button"
-                            class="seg-btn"
-                            :class="{ active: store.facility.shape === shape.value }"
-                            @click="store.facility.shape = shape.value"
-                        >
-                            {{ shape.label }}
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- 路径画笔 -->
-            <section v-else-if="activeTool === 'path'" class="prop-group">
-                <label class="prop-row">
-                    <span class="prop-label">路径颜色</span>
-                    <input v-model="store.path.color" type="color" class="color-input" />
-                </label>
-                <label class="prop-row">
-                    <span class="prop-label">路径宽度</span>
-                    <input v-model.number="store.path.width" type="range" min="1" max="10" step="0.5" />
-                    <span class="prop-value">{{ store.path.width.toFixed(1) }}</span>
-                </label>
-                <div class="prop-row">
-                    <span class="prop-label">线条样式</span>
-                    <div class="segmented">
-                        <button
-                            v-for="style in LINE_STYLES"
-                            :key="style.value"
-                            type="button"
-                            class="seg-btn"
-                            :class="{ active: store.path.style === style.value }"
-                            @click="store.path.style = style.value"
-                        >
-                            {{ style.label }}
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- 箭头 -->
-            <section v-else class="prop-group">
-                <label class="prop-row">
-                    <span class="prop-label">箭头颜色</span>
-                    <input v-model="store.arrow.color" type="color" class="color-input" />
-                </label>
-                <label class="prop-row">
-                    <span class="prop-label">线宽</span>
-                    <input v-model.number="store.arrow.width" type="range" min="1" max="10" step="0.5" />
-                    <span class="prop-value">{{ store.arrow.width.toFixed(1) }}</span>
-                </label>
-                <label class="prop-row">
-                    <span class="prop-label">箭头大小</span>
-                    <input v-model.number="store.arrow.headSize" type="range" min="0.5" max="2.5" step="0.1" />
-                    <span class="prop-value">{{ store.arrow.headSize.toFixed(1) }}</span>
-                </label>
             </section>
         </template>
     </aside>
@@ -128,32 +364,76 @@ const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
     display: flex;
     flex-direction: column;
     gap: 0.8vw;
-    padding: 1vw;
+    padding: 0.8vw 1vw 1vw;
     overflow-y: auto;
 }
 
-.tool-name {
-    font-size: 0.7vw;
+.panel-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.25vw;
+}
+
+.panel-tabs button {
+    padding: 0.38vw 0.2vw;
+    border: 1px solid transparent;
+    border-radius: 0.4vw;
+    background: transparent;
+    color: #6b7280;
+    font-size: 0.68vw;
+    cursor: pointer;
+}
+
+.panel-tabs button.active {
+    color: #244f9d;
+    border-color: rgba(63, 111, 216, 0.22);
+    background: rgba(63, 111, 216, 0.09);
+}
+
+.tool-name,
+.preview-label {
+    font-size: 0.68vw;
     color: #3f6fd8;
     background: rgba(63, 111, 216, 0.1);
     padding: 0.15vw 0.5vw;
     border-radius: 0.3vw;
 }
 
-.tool-hint {
+.preview-label {
+    color: #8a5313;
+    background: #fff2cc;
+}
+
+.tool-hint,
+.setting-note {
     margin: 0;
-    font-size: 0.7vw;
+    font-size: 0.68vw;
     color: #6b7280;
     line-height: 1.5;
 }
 
-.prop-group {
+.prop-group,
+.settings-section {
     display: flex;
     flex-direction: column;
-    gap: 0.7vw;
+    gap: 0.65vw;
 }
 
-.rule-card {
+.settings-section {
+    padding: 0.7vw;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 0.55vw;
+    background: rgba(255, 255, 255, 0.72);
+}
+
+.settings-section h3 {
+    margin: 0;
+    color: #374151;
+    font-size: 0.76vw;
+}
+
+.rule-card,
+.precision-note {
     padding: 0.75vw;
     border: 1px solid rgba(63, 111, 216, 0.22);
     border-radius: 0.55vw;
@@ -166,31 +446,68 @@ const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
     color: #244f9d;
 }
 
-.rule-card p {
+.rule-card p,
+.precision-note {
     margin: 0.45vw 0 0;
     font-size: 0.68vw;
     line-height: 1.55;
 }
 
-.prop-row {
+.prop-row,
+.slider-field {
     display: grid;
     grid-template-columns: 5.2vw 1fr auto;
     align-items: center;
     gap: 0.5vw;
-    font-size: 0.72vw;
+    font-size: 0.7vw;
     color: #374151;
 }
 
-.prop-label {
-    white-space: nowrap;
-}
-
-.prop-value {
-    min-width: 2.6vw;
+.prop-value,
+.slider-field output {
+    min-width: 2.7vw;
     text-align: right;
     color: #1f2937;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+}
+
+.stacked-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3vw;
+    font-size: 0.68vw;
+    color: #4b5563;
+}
+
+.stacked-field input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.4vw;
+    padding: 0.42vw 0.5vw;
+    color: #1f2937;
+    background: #ffffff;
+    font-size: 0.72vw;
+}
+
+.button-row,
+.apply-row {
+    display: flex;
+    gap: 0.4vw;
+}
+
+.apply-row {
+    margin-top: auto;
+}
+
+.apply-row button {
+    flex: 1;
+}
+
+.primary-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .segmented {
@@ -199,32 +516,71 @@ const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
 
 .seg-btn {
     flex: 1;
-    font-size: 0.68vw;
+    font-size: 0.66vw;
     padding: 0.3vw 0;
     border: 1px solid #cbd5e1;
     background: #ffffff;
     color: #4b5563;
     cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.15s ease, color 0.15s ease;
+}
 
-    &:first-child {
-        border-radius: 0.4vw 0 0 0.4vw;
-    }
+.seg-btn:first-child { border-radius: 0.4vw 0 0 0.4vw; }
+.seg-btn:last-child { border-radius: 0 0.4vw 0.4vw 0; }
+.seg-btn + .seg-btn { margin-left: -1px; }
+.seg-btn.active { background: #3f6fd8; border-color: #3f6fd8; color: #ffffff; z-index: 1; }
 
-    &:last-child {
-        border-radius: 0 0.4vw 0.4vw 0;
-    }
+.message {
+    margin: 0;
+    padding: 0.5vw 0.6vw;
+    border-radius: 0.4vw;
+    font-size: 0.68vw;
+}
 
-    & + & {
-        margin-left: -1px;
-    }
+.message.error { color: #9f2d2d; background: #fde8e8; }
+.message.success { color: #246b45; background: #e3f6eb; }
 
-    &.active {
-        background: #3f6fd8;
-        border-color: #3f6fd8;
-        color: #ffffff;
-        z-index: 1;
-    }
+.history-warning {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5vw;
+    padding: 0.7vw;
+    border: 1px solid #d99a52;
+    border-radius: 0.5vw;
+    background: #fff5e6;
+    color: #684116;
+    font-size: 0.68vw;
+}
+
+.history-warning p { margin: 0; line-height: 1.5; }
+
+.danger-btn {
+    padding: 0.35vw 0.6vw;
+    border: 1px solid #b14b43;
+    border-radius: 0.4vw;
+    background: #ffffff;
+    color: #9f2d2d;
+    font-size: 0.68vw;
+    cursor: pointer;
+}
+
+.quality-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.55vw 0.65vw;
+    border: 1px solid #d5dae2;
+    border-radius: 0.45vw;
+    background: #ffffff;
+    color: #374151;
+    font-size: 0.72vw;
+    cursor: pointer;
+}
+
+.quality-option small { color: #7b8492; }
+.quality-option.active { border-color: #3f6fd8; background: rgba(63, 111, 216, 0.08); }
+
+.precision-note {
+    margin: 0;
+    color: #49617f;
 }
 </style>
