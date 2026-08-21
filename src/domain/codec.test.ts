@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import type { WorldProject } from './model';
+import {
+    decodeWorldProject,
+    encodeWorldProject,
+    validateWorldProject,
+    WorldProjectCodecError,
+} from './codec';
+import { makeEmptyProjectFixture } from './testing/projectFixtures';
+
+function projectWithTerritoryEvent(): WorldProject {
+    const project = makeEmptyProjectFixture({
+        countries: [{ id: 'country:arda', name: '阿尔达', color: '#0072B2' }],
+    });
+    project.branches[0]!.events.push({
+        id: 'event:foundation',
+        at: { year: 100 },
+        order: 0,
+        title: '阿尔达建国',
+        tags: ['建国'],
+        relatedCountryIds: ['country:arda'],
+        changes: [{
+            type: 'territory-overlay',
+            targetCountryId: 'country:arda',
+            sourceComponentId: 'component:unclaimed-mainland',
+            stroke: [{ u: 0.2, v: 0.3 }, { u: 0.5, v: 0.6 }],
+            affectedCells: { encoding: 'rle-v1', runs: [{ start: 12, length: 5 }] },
+        }],
+    });
+    return project;
+}
+
+describe('world project codec', () => {
+    it('round-trips a version 1 project without changing its history result', () => {
+        const project = projectWithTerritoryEvent();
+
+        expect(decodeWorldProject(encodeWorldProject(project))).toEqual(project);
+    });
+
+    it('separates malformed JSON from invalid project data', () => {
+        expect(() => decodeWorldProject('{')).toThrowError(
+            expect.objectContaining<Partial<WorldProjectCodecError>>({ code: 'invalid-json' }),
+        );
+        expect(() => decodeWorldProject('{}')).toThrowError(
+            expect.objectContaining<Partial<WorldProjectCodecError>>({ code: 'invalid-project' }),
+        );
+    });
+
+    it('reports an unsupported version clearly', () => {
+        expect(() => decodeWorldProject(JSON.stringify({ version: 2 }))).toThrowError(
+            expect.objectContaining<Partial<WorldProjectCodecError>>({
+                code: 'unsupported-version',
+                message: '不支持的项目版本：2（当前支持 1）',
+            }),
+        );
+    });
+
+    it('reports field paths for invalid normalized coordinates', () => {
+        const project = projectWithTerritoryEvent();
+        const change = project.branches[0]!.events[0]!.changes[0];
+        if (change?.type !== 'territory-overlay') throw new Error('测试夹具缺少领土事件');
+        change.stroke[0]!.u = 1.2;
+
+        const result = validateWorldProject(project);
+
+        expect(result.valid).toBe(false);
+        if (result.valid) return;
+        expect(result.issues).toContainEqual({
+            path: '$.branches[0].events[0].changes[0].stroke[0].u',
+            message: '必须是 0 到 1 之间的有限数字',
+        });
+    });
+
+    it('does not export an invalid in-memory project', () => {
+        const project = makeEmptyProjectFixture({ rootBranchId: 'branch:missing' });
+
+        expect(() => encodeWorldProject(project)).toThrowError(
+            expect.objectContaining<Partial<WorldProjectCodecError>>({ code: 'invalid-project' }),
+        );
+    });
+});
