@@ -1,0 +1,149 @@
+export const PROJECT_VERSION = 1 as const;
+
+export type ProjectVersion = typeof PROJECT_VERSION;
+export type EntityId = string;
+
+export interface WorldDate {
+    year: number;
+}
+
+export interface NormalizedPoint {
+    u: number;
+    v: number;
+}
+
+export interface Country {
+    id: EntityId;
+    name: string;
+    color: string;
+    notes?: string;
+}
+
+export interface TerritoryCellRun {
+    start: number;
+    length: number;
+}
+
+export interface CompressedCellSet {
+    encoding: 'rle-v1';
+    runs: TerritoryCellRun[];
+}
+
+export interface TerritoryOverlayChange {
+    type: 'territory-overlay';
+    targetCountryId: EntityId;
+    sourceComponentId: string;
+    stroke: NormalizedPoint[];
+    affectedCells: CompressedCellSet;
+}
+
+export type FacilityKind = 'city' | 'capital' | 'ruin' | 'fortress';
+
+export interface Facility {
+    id: EntityId;
+    kind: FacilityKind;
+    name: string;
+    position: NormalizedPoint;
+    notes?: string;
+}
+
+export interface FacilityUpsertChange {
+    type: 'facility-upsert';
+    facility: Facility;
+}
+
+export interface FacilityRemoveChange {
+    type: 'facility-remove';
+    facilityId: EntityId;
+}
+
+export type PathKind = 'road' | 'trade-route' | 'sea-route' | 'river' | 'border-note';
+
+export interface WorldPath {
+    id: EntityId;
+    kind: PathKind;
+    name?: string;
+    points: NormalizedPoint[];
+    notes?: string;
+}
+
+export interface PathUpsertChange {
+    type: 'path-upsert';
+    path: WorldPath;
+}
+
+export interface PathRemoveChange {
+    type: 'path-remove';
+    pathId: EntityId;
+}
+
+export interface ArrowAnnotation {
+    id: EntityId;
+    kind: 'arrow';
+    name?: string;
+    points: NormalizedPoint[];
+    notes?: string;
+}
+
+export interface TextAnnotation {
+    id: EntityId;
+    kind: 'text';
+    text: string;
+    position: NormalizedPoint;
+    notes?: string;
+}
+
+export type WorldAnnotation = ArrowAnnotation | TextAnnotation;
+
+export interface AnnotationUpsertChange {
+    type: 'annotation-upsert';
+    annotation: WorldAnnotation;
+}
+
+export interface AnnotationRemoveChange {
+    type: 'annotation-remove';
+    annotationId: EntityId;
+}
+
+export type WorldChange =
+    | TerritoryOverlayChange
+    | FacilityUpsertChange
+    | FacilityRemoveChange
+    | PathUpsertChange
+    | PathRemoveChange
+    | AnnotationUpsertChange
+    | AnnotationRemoveChange;
+
+export interface TimelineEvent {
+    id: EntityId;
+    at: WorldDate;
+    order: number;
+    title: string;
+    description?: string;
+    tags: string[];
+    relatedCountryIds: EntityId[];
+    changes: WorldChange[];
+}
+
+export interface BranchParent {
+    branchId: EntityId;
+    forkAt: WorldDate;
+    /** 同年存在多个事件时，分支继承到该事件（含）为止；省略表示继承该年全部事件。 */
+    forkAfterEventId?: EntityId;
+}
+
+export interface WorldBranch {
+    id: EntityId;
+    name: string;
+    parent?: BranchParent;
+    events: TimelineEvent[];
+}
+
+export interface WorldProject {
+    version: ProjectVersion;
+    id: EntityId;
+    name: string;
+    countries: Country[];
+    branches: WorldBranch[];
+    rootBranchId: EntityId;
+}
