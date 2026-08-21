@@ -2,19 +2,19 @@ import { computed, onMounted, onUnmounted, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { MapScene } from '@/map/mapScene';
 import { useEditorStore } from '@/stores/editor';
-import { useProjectStore } from '@/stores/project';
+import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 import { terrainMeshResolution } from '@/terrain/quality';
 
 export function useMapScene(
     containerRef: Ref<HTMLElement | null>,
     canvasRef: Ref<HTMLCanvasElement | null>,
 ): void {
-    const projectStore = useProjectStore();
     const editorStore = useEditorStore();
-    const { project } = storeToRefs(projectStore);
+    const terrainSettingsStore = useTerrainSettingsStore();
     const { terrainMeshQuality } = storeToRefs(editorStore);
+    const { effectiveTerrain } = storeToRefs(terrainSettingsStore);
     const sceneInput = computed(() => ({
-        terrain: project.value.terrain,
+        terrain: effectiveTerrain.value,
         resolution: terrainMeshResolution(terrainMeshQuality.value),
     }));
     let mapScene: MapScene | null = null;

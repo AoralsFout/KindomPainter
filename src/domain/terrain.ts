@@ -52,6 +52,14 @@ export function createDefaultTerrainConfig(
     };
 }
 
+export function cloneTerrainConfig(config: TerrainConfig): TerrainConfig {
+    return {
+        ...config,
+        land: { ...config.land },
+        mountains: { ...config.mountains },
+    };
+}
+
 export type TerrainGenerationConfig = Omit<TerrainConfig, 'seed'>;
 
 export function terrainGenerationConfigOf(config: TerrainConfig): TerrainGenerationConfig {
