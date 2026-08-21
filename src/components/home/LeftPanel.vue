@@ -22,14 +22,8 @@ const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
 
         <section class="tree-section">
             <h3>世界线</h3>
-            <button
-                v-for="branch in project.branches"
-                :key="branch.id"
-                type="button"
-                class="tree-item"
-                :class="{ active: branch.id === activeBranchId }"
-                @click="projectStore.selectBranch(branch.id)"
-            >
+            <button v-for="branch in project.branches" :key="branch.id" type="button" class="tree-item"
+                :class="{ active: branch.id === activeBranchId }" @click="projectStore.selectBranch(branch.id)">
                 <span class="branch-dot"></span>
                 <span>{{ branch.name }}</span>
                 <small>{{ branch.events.length }} 个事件</small>
@@ -46,12 +40,7 @@ const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
                 </button>
             </div>
             <template v-else>
-                <button
-                    v-for="country in project.countries"
-                    :key="country.id"
-                    type="button"
-                    class="tree-item"
-                >
+                <button v-for="country in project.countries" :key="country.id" type="button" class="tree-item">
                     <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
                     <span>{{ country.name }}</span>
                 </button>
@@ -67,6 +56,7 @@ const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
     gap: 0.9vw;
     padding: 1vw;
     overflow-y: auto;
+    border-radius: 0 0.6vw 0.6vw 0;
 }
 
 .year-label,

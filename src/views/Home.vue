@@ -65,20 +65,10 @@ import EditorToolbar from '@/components/home/EditorToolbar.vue';
 }
 
 .ui-left {
-    border-right: 1px solid rgba(0, 0, 0, 0.08);
     min-height: 0;
 }
 
 .ui-right {
-    border-left: 1px solid rgba(0, 0, 0, 0.08);
     min-height: 0;
-}
-
-.ui-top {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-}
-
-.ui-bottom {
-    border-top: 1px solid rgba(0, 0, 0, 0.08);
 }
 </style>

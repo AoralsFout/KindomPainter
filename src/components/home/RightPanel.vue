@@ -35,9 +35,11 @@ const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
     { value: 'dashed', label: '虚线' },
 ];
 const QUALITY_OPTIONS: { value: TerrainMeshQuality; label: string; detail: string }[] = [
-    { value: 'draft', label: '草图', detail: '160×112' },
-    { value: 'standard', label: '标准', detail: '320×224' },
-    { value: 'high', label: '高精度', detail: '640×448' },
+    { value: 'verylow', label: '超低', detail: '160×112' },
+    { value: 'low', label: '低', detail: '320×224' },
+    { value: 'medium', label: '中', detail: '640×448' },
+    { value: 'high', label: '高', detail: '960×672' },
+    { value: 'veryhigh', label: '超高', detail: '1920×1344' },
 ];
 
 function ensurePreview(): void {
@@ -157,13 +159,8 @@ function retainHistoryAndApply(): void {
 <template>
     <aside class="right-panel panel">
         <nav class="panel-tabs" aria-label="右侧面板">
-            <button
-                v-for="tab in TABS"
-                :key="tab.id"
-                type="button"
-                :class="{ active: rightPanelTab === tab.id }"
-                @click="openTab(tab.id)"
-            >
+            <button v-for="tab in TABS" :key="tab.id" type="button" :class="{ active: rightPanelTab === tab.id }"
+                @click="openTab(tab.id)">
                 {{ tab.label }}
             </button>
         </nav>
@@ -203,14 +200,9 @@ function retainHistoryAndApply(): void {
                     <div class="prop-row">
                         <span class="prop-label">标记形状</span>
                         <div class="segmented">
-                            <button
-                                v-for="shape in SHAPES"
-                                :key="shape.value"
-                                type="button"
-                                class="seg-btn"
+                            <button v-for="shape in SHAPES" :key="shape.value" type="button" class="seg-btn"
                                 :class="{ active: editorStore.facility.shape === shape.value }"
-                                @click="editorStore.facility.shape = shape.value"
-                            >
+                                @click="editorStore.facility.shape = shape.value">
                                 {{ shape.label }}
                             </button>
                         </div>
@@ -230,14 +222,9 @@ function retainHistoryAndApply(): void {
                     <div class="prop-row">
                         <span class="prop-label">线条样式</span>
                         <div class="segmented">
-                            <button
-                                v-for="style in LINE_STYLES"
-                                :key="style.value"
-                                type="button"
-                                class="seg-btn"
+                            <button v-for="style in LINE_STYLES" :key="style.value" type="button" class="seg-btn"
                                 :class="{ active: editorStore.path.style === style.value }"
-                                @click="editorStore.path.style = style.value"
-                            >
+                                @click="editorStore.path.style = style.value">
                                 {{ style.label }}
                             </button>
                         </div>
@@ -256,7 +243,8 @@ function retainHistoryAndApply(): void {
                     </label>
                     <label class="prop-row">
                         <span class="prop-label">箭头大小</span>
-                        <input v-model.number="editorStore.arrow.headSize" type="range" min="0.5" max="2.5" step="0.1" />
+                        <input v-model.number="editorStore.arrow.headSize" type="range" min="0.5" max="2.5"
+                            step="0.1" />
                         <span class="prop-value">{{ editorStore.arrow.headSize.toFixed(1) }}</span>
                     </label>
                 </section>
@@ -306,6 +294,7 @@ function retainHistoryAndApply(): void {
                 </label>
             </section>
 
+            <p class="message warning">请在“显示中”使用“草图”地形模型精度加速预览效果生成</p>
             <p v-if="errorMessage" class="message error" role="alert">{{ errorMessage }}</p>
             <p v-if="statusMessage" class="message success" role="status">{{ statusMessage }}</p>
 
@@ -321,12 +310,7 @@ function retainHistoryAndApply(): void {
             </div>
 
             <div class="apply-row">
-                <button
-                    class="primary-btn"
-                    type="button"
-                    :disabled="!terrainSettings.hasChanges"
-                    @click="applyPreview"
-                >
+                <button class="primary-btn" type="button" :disabled="!terrainSettings.hasChanges" @click="applyPreview">
                     应用预览
                 </button>
                 <button class="ghost-btn" type="button" @click="discardPreview">放弃预览</button>
@@ -340,14 +324,9 @@ function retainHistoryAndApply(): void {
             <section class="settings-section">
                 <h3>地形模型精度</h3>
                 <p class="setting-note">只影响本机显示和性能，不改变领土格网或历史。</p>
-                <button
-                    v-for="quality in QUALITY_OPTIONS"
-                    :key="quality.value"
-                    type="button"
-                    class="quality-option"
+                <button v-for="quality in QUALITY_OPTIONS" :key="quality.value" type="button" class="quality-option"
                     :class="{ active: terrainMeshQuality === quality.value }"
-                    @click="editorStore.setTerrainMeshQuality(quality.value)"
-                >
+                    @click="editorStore.setTerrainMeshQuality(quality.value)">
                     <span>{{ quality.label }}</span>
                     <small>{{ quality.detail }}</small>
                 </button>
@@ -366,6 +345,7 @@ function retainHistoryAndApply(): void {
     gap: 0.8vw;
     padding: 0.8vw 1vw 1vw;
     overflow-y: auto;
+    border-radius: 0.6vw 0 0 0.6vw;
 }
 
 .panel-tabs {
@@ -524,10 +504,24 @@ function retainHistoryAndApply(): void {
     cursor: pointer;
 }
 
-.seg-btn:first-child { border-radius: 0.4vw 0 0 0.4vw; }
-.seg-btn:last-child { border-radius: 0 0.4vw 0.4vw 0; }
-.seg-btn + .seg-btn { margin-left: -1px; }
-.seg-btn.active { background: #3f6fd8; border-color: #3f6fd8; color: #ffffff; z-index: 1; }
+.seg-btn:first-child {
+    border-radius: 0.4vw 0 0 0.4vw;
+}
+
+.seg-btn:last-child {
+    border-radius: 0 0.4vw 0.4vw 0;
+}
+
+.seg-btn+.seg-btn {
+    margin-left: -1px;
+}
+
+.seg-btn.active {
+    background: #3f6fd8;
+    border-color: #3f6fd8;
+    color: #ffffff;
+    z-index: 1;
+}
 
 .message {
     margin: 0;
@@ -536,8 +530,20 @@ function retainHistoryAndApply(): void {
     font-size: 0.68vw;
 }
 
-.message.error { color: #9f2d2d; background: #fde8e8; }
-.message.success { color: #246b45; background: #e3f6eb; }
+.message.error {
+    color: #9f2d2d;
+    background: #fde8e8;
+}
+
+.message.success {
+    color: #246b45;
+    background: #e3f6eb;
+}
+
+.message.warning {
+    color: #ff9736;
+    background: #e3f6eb;
+}
 
 .history-warning {
     display: flex;
@@ -551,7 +557,10 @@ function retainHistoryAndApply(): void {
     font-size: 0.68vw;
 }
 
-.history-warning p { margin: 0; line-height: 1.5; }
+.history-warning p {
+    margin: 0;
+    line-height: 1.5;
+}
 
 .danger-btn {
     padding: 0.35vw 0.6vw;
@@ -576,8 +585,14 @@ function retainHistoryAndApply(): void {
     cursor: pointer;
 }
 
-.quality-option small { color: #7b8492; }
-.quality-option.active { border-color: #3f6fd8; background: rgba(63, 111, 216, 0.08); }
+.quality-option small {
+    color: #7b8492;
+}
+
+.quality-option.active {
+    border-color: #3f6fd8;
+    background: rgba(63, 111, 216, 0.08);
+}
 
 .precision-note {
     margin: 0;

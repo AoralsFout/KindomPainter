@@ -1,11 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useEditorStore } from '@/stores/editor';
 import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 
-const editorStore = useEditorStore();
 const terrainSettings = useTerrainSettingsStore();
-const seed = computed(() => terrainSettings.effectiveTerrain.seed);
 </script>
 
 <template>
@@ -15,11 +11,6 @@ const seed = computed(() => terrainSettings.effectiveTerrain.seed);
         </h1>
         <div class="top-actions">
             <span v-if="terrainSettings.hasChanges" class="preview-badge">预览中</span>
-            <span class="seed-label">种子</span>
-            <code class="seed-value">{{ seed }}</code>
-            <button class="ghost-btn" @click="editorStore.openRightPanelTab('terrain')">
-                地形设置
-            </button>
         </div>
     </header>
 </template>
