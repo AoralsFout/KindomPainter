@@ -65,4 +65,25 @@ describe('project store', () => {
         expect(store.activeBranchId).toBe('branch:next-root');
         expect(store.currentDate).toEqual({ year: 0 });
     });
+
+    it('applies a validated terrain configuration without resetting context', () => {
+        const store = useProjectStore();
+        store.setCurrentDate({ year: 240 });
+
+        store.replaceTerrainConfig({ ...store.project.terrain, seed: 'confirmed-seed' });
+
+        expect(store.project.terrain.seed).toBe('confirmed-seed');
+        expect(store.currentDate).toEqual({ year: 240 });
+    });
+
+    it('rejects an invalid terrain configuration without changing the project', () => {
+        const store = useProjectStore();
+        const originalTerrain = store.project.terrain;
+
+        expect(() => store.replaceTerrainConfig({
+            ...originalTerrain,
+            seaLevel: 2,
+        })).toThrow('无法应用无效地形配置');
+        expect(store.project.terrain).toEqual(originalTerrain);
+    });
 });

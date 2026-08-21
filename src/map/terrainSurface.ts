@@ -1,7 +1,12 @@
 import type { NoiseFunction2D } from 'simplex-noise';
 import * as THREE from 'three';
+import {
+    terrainGenerationConfigOf,
+    type TerrainConfig,
+} from '@/domain/terrain';
 import { elevationToRgb } from '@/terrain/color';
-import { DEFAULT_TERRAIN_OPTIONS, terrainHeightAt } from '@/terrain/generator';
+import { terrainHeightAt } from '@/terrain/generator';
+import { createSeededNoise } from '@/terrain/noise';
 import type { TerrainMeshResolution } from '@/terrain/quality';
 import {
     INITIAL_TERRAIN_RESOLUTION,
@@ -11,9 +16,10 @@ import {
 } from './constants';
 
 export function createTerrainGeometry(
-    noise: NoiseFunction2D,
+    config: TerrainConfig,
     resolution: TerrainMeshResolution = INITIAL_TERRAIN_RESOLUTION,
 ): THREE.PlaneGeometry {
+    const sampleHeight = createTerrainSampler(config);
     const geometry = new THREE.PlaneGeometry(
         MAP_WIDTH,
         MAP_HEIGHT,
@@ -31,15 +37,15 @@ export function createTerrainGeometry(
         const z = positions.getZ(index);
         const u = x / MAP_WIDTH + 0.5;
         const v = z / MAP_HEIGHT + 0.5;
-        const height = terrainHeightAt(u, v, noise);
+        const height = sampleHeight(u, v);
         positions.setY(
             index,
-            (height - DEFAULT_TERRAIN_OPTIONS.seaLevel) * TERRAIN_HEIGHT_SCALE,
+            (height - config.seaLevel) * TERRAIN_HEIGHT_SCALE,
         );
 
         const [red, green, blue] = elevationToRgb(
             height,
-            DEFAULT_TERRAIN_OPTIONS.seaLevel,
+            config.seaLevel,
         );
         color.setRGB(red / 255, green / 255, blue / 255);
         colors[index * 3] = color.r;
@@ -50,4 +56,10 @@ export function createTerrainGeometry(
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
     return geometry;
+}
+
+export function createTerrainSampler(config: TerrainConfig): (u: number, v: number) => number {
+    const noise: NoiseFunction2D = createSeededNoise(config.seed);
+    const generationConfig = terrainGenerationConfigOf(config);
+    return (u, v) => terrainHeightAt(u, v, noise, generationConfig);
 }

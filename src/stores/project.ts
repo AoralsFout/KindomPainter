@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { validateWorldProject, WorldProjectCodecError } from '@/domain/codec';
 import type { EntityId, WorldDate, WorldProject } from '@/domain/model';
 import { createEmptyWorldProject, type CreateWorldProjectInput } from '@/domain/project';
+import type { TerrainConfig } from '@/domain/terrain';
 import { isValidWorldDate } from '@/domain/timeline';
 
 export const useProjectStore = defineStore('project', () => {
@@ -39,6 +40,19 @@ export const useProjectStore = defineStore('project', () => {
         replaceProject(createEmptyWorldProject(input));
     }
 
+    function replaceTerrainConfig(terrain: TerrainConfig): void {
+        const nextProject: WorldProject = { ...project.value, terrain };
+        const result = validateWorldProject(nextProject);
+        if (!result.valid) {
+            throw new WorldProjectCodecError(
+                'invalid-project',
+                '无法应用无效地形配置',
+                result.issues,
+            );
+        }
+        project.value = nextProject;
+    }
+
     function selectBranch(branchId: EntityId): void {
         const branchExists = project.value.branches.some((branch) => branch.id === branchId);
         if (!branchExists) throw new Error(`分支不存在：${branchId}`);
@@ -58,6 +72,7 @@ export const useProjectStore = defineStore('project', () => {
         activeBranch,
         replaceProject,
         createNewProject,
+        replaceTerrainConfig,
         selectBranch,
         setCurrentDate,
     };

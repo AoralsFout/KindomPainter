@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia';
 import { reactive, ref } from 'vue';
+import {
+    DEFAULT_TERRAIN_MESH_QUALITY,
+    type TerrainMeshQuality,
+} from '@/terrain/quality';
 import type {
     ArrowBrushOptions,
     FacilityBrushOptions,
@@ -10,6 +14,7 @@ import type {
 // 编辑器瞬态状态：当前工具和尚未进入领域模型的显示选项。
 export const useEditorStore = defineStore('editor', () => {
     const activeTool = ref<ToolId>('cursor');
+    const terrainMeshQuality = ref<TerrainMeshQuality>(DEFAULT_TERRAIN_MESH_QUALITY);
 
     const facility = reactive<FacilityBrushOptions>({ color: '#e89b3c', size: 1, shape: 'circle' });
     const path = reactive<PathBrushOptions>({ color: '#4a7fe0', width: 3, style: 'solid' });
@@ -19,11 +24,17 @@ export const useEditorStore = defineStore('editor', () => {
         activeTool.value = tool;
     };
 
+    const setTerrainMeshQuality = (quality: TerrainMeshQuality) => {
+        terrainMeshQuality.value = quality;
+    };
+
     return {
         activeTool,
+        terrainMeshQuality,
         facility,
         path,
         arrow,
         selectTool,
+        setTerrainMeshQuality,
     };
 });

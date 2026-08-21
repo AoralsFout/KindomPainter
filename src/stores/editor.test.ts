@@ -20,4 +20,12 @@ describe('editor store', () => {
         expect(store).not.toHaveProperty('country');
         expect(store).not.toHaveProperty('selection');
     });
+
+    it('keeps terrain mesh quality as display-only editor state', () => {
+        const store = useEditorStore();
+
+        expect(store.terrainMeshQuality).toBe('standard');
+        store.setTerrainMeshQuality('high');
+        expect(store.terrainMeshQuality).toBe('high');
+    });
 });

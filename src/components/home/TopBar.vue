@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { useTerrainSeed } from '@/composables/useTerrainSeed';
+import { computed } from 'vue';
+import { useProjectStore } from '@/stores/project';
 
-const { seed, randomizeSeed } = useTerrainSeed();
+const projectStore = useProjectStore();
+const seed = computed(() => projectStore.project.terrain.seed);
+
+const randomizeSeed = () => {
+    projectStore.replaceTerrainConfig({
+        ...projectStore.project.terrain,
+        seed: String(Math.floor(Math.random() * 1_000_000_000)),
+    });
+};
 </script>
 
 <template>

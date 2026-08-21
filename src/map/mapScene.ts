@@ -1,5 +1,6 @@
-import type { NoiseFunction2D } from 'simplex-noise';
 import * as THREE from 'three';
+import type { TerrainConfig } from '@/domain/terrain';
+import type { TerrainMeshResolution } from '@/terrain/quality';
 import { MapCameraController } from './cameraController';
 import {
     FOG_FAR,
@@ -45,7 +46,8 @@ export class MapScene {
     constructor(
         private readonly container: HTMLElement,
         canvas: HTMLCanvasElement,
-        noise: NoiseFunction2D,
+        terrainConfig: TerrainConfig,
+        terrainResolution: TerrainMeshResolution,
     ) {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -64,7 +66,10 @@ export class MapScene {
             roughness: 1,
             metalness: 0,
         });
-        this.terrain = new THREE.Mesh(createTerrainGeometry(noise), this.terrainMaterial);
+        this.terrain = new THREE.Mesh(
+            createTerrainGeometry(terrainConfig, terrainResolution),
+            this.terrainMaterial,
+        );
         this.scene.add(this.terrain);
 
         this.waterGeometry = new THREE.PlaneGeometry(SEA_HALF_SIZE * 2, SEA_HALF_SIZE * 2);
@@ -90,10 +95,13 @@ export class MapScene {
         this.renderer.setAnimationLoop(this.render);
     }
 
-    rebuildTerrain(noise: NoiseFunction2D): void {
+    rebuildTerrain(
+        terrainConfig: TerrainConfig,
+        terrainResolution: TerrainMeshResolution,
+    ): void {
         if (this.disposed) return;
         const previousGeometry = this.terrain.geometry;
-        this.terrain.geometry = createTerrainGeometry(noise);
+        this.terrain.geometry = createTerrainGeometry(terrainConfig, terrainResolution);
         previousGeometry.dispose();
     }
 
