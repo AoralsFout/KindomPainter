@@ -25,7 +25,9 @@ describe('terrain surface from confirmed project config', () => {
         const sample = createTerrainSampler(config);
         const expectedHeights = POINTS.map(([u, v]) => sample(u, v));
 
-        for (const quality of ['draft', 'standard', 'high'] as const) {
+        // 用轻量网格子集验证：显示精度不会影响高度函数本身。
+        const qualities = ['verylow', 'low', 'medium'] as const;
+        for (const quality of qualities) {
             const geometry = createTerrainGeometry(config, terrainMeshResolution(quality));
             expect(POINTS.map(([u, v]) => sample(u, v))).toEqual(expectedHeights);
             expect(geometry.parameters.widthSegments).toBe(

@@ -39,7 +39,7 @@ const QUALITY_OPTIONS: { value: TerrainMeshQuality; label: string; detail: strin
     { value: 'low', label: '低', detail: '320×224' },
     { value: 'medium', label: '中', detail: '640×448' },
     { value: 'high', label: '高', detail: '960×672' },
-    { value: 'veryhigh', label: '超高', detail: '1920×1344' },
+    { value: 'veryhigh', label: '超高', detail: '1280×896' },
 ];
 
 function ensurePreview(): void {
@@ -294,7 +294,7 @@ function retainHistoryAndApply(): void {
                 </label>
             </section>
 
-            <p class="message warning">请在“显示中”使用“草图”地形模型精度加速预览效果生成</p>
+            <p class="message warning">请先在“显示”中选择“超低”地形模型精度以加速预览效果生成</p>
             <p v-if="errorMessage" class="message error" role="alert">{{ errorMessage }}</p>
             <p v-if="statusMessage" class="message success" role="status">{{ statusMessage }}</p>
 

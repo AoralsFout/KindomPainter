@@ -24,7 +24,7 @@ describe('editor store', () => {
     it('keeps terrain mesh quality as display-only editor state', () => {
         const store = useEditorStore();
 
-        expect(store.terrainMeshQuality).toBe('standard');
+        expect(store.terrainMeshQuality).toBe('low');
         store.setTerrainMeshQuality('high');
         expect(store.terrainMeshQuality).toBe('high');
     });

@@ -13,15 +13,23 @@ import {
 } from '@/territory/gridConfig';
 
 describe('terrain display quality presets', () => {
-    it('maps draft, standard, and high to increasing 10:7 display meshes', () => {
-        const qualities: TerrainMeshQuality[] = ['draft', 'standard', 'high'];
+    it('maps every preset to an increasing 10:7 display mesh', () => {
+        const qualities: TerrainMeshQuality[] = [
+            'verylow',
+            'low',
+            'medium',
+            'high',
+            'veryhigh',
+        ];
         const resolutions = qualities.map(terrainMeshResolution);
 
-        expect(DEFAULT_TERRAIN_MESH_QUALITY).toBe('standard');
+        expect(DEFAULT_TERRAIN_MESH_QUALITY).toBe('low');
         expect(resolutions).toEqual([
             { segmentsWidth: 160, segmentsHeight: 112 },
             { segmentsWidth: 320, segmentsHeight: 224 },
             { segmentsWidth: 640, segmentsHeight: 448 },
+            { segmentsWidth: 960, segmentsHeight: 672 },
+            { segmentsWidth: 1280, segmentsHeight: 896 },
         ]);
         resolutions.forEach(({ segmentsWidth, segmentsHeight }) => {
             expect(segmentsWidth / segmentsHeight).toBeCloseTo(10 / 7, 8);
@@ -29,10 +37,10 @@ describe('terrain display quality presets', () => {
     });
 
     it('returns a copy so callers cannot mutate preset definitions', () => {
-        const resolution = terrainMeshResolution('draft');
+        const resolution = terrainMeshResolution('low');
         resolution.segmentsWidth = 1;
 
-        expect(TERRAIN_MESH_PRESETS.draft.segmentsWidth).toBe(160);
+        expect(TERRAIN_MESH_PRESETS.low.segmentsWidth).toBe(320);
     });
 });
 
