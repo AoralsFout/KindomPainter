@@ -1,0 +1,101 @@
+/* ===== 编辑器覆盖层共享样式(Home 各面板复用) ===== */
+
+.panel {
+    background: rgba(252, 252, 252, 0.88);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+.panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    padding-bottom: 0.5vw;
+}
+
+.panel-header h2 {
+    margin: 0;
+    font-size: 0.95vw;
+    color: #1f2937;
+}
+
+.ghost-btn,
+.primary-btn {
+    font-size: 0.68vw;
+    padding: 0.3vw 0.7vw;
+    border-radius: 0.4vw;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+}
+
+.ghost-btn {
+    background: transparent;
+    border: 1px solid #cbd5e1;
+    color: #4b5563;
+
+    &:hover {
+        background: rgba(0, 0, 0, 0.05);
+    }
+}
+
+.primary-btn {
+    background: #3f6fd8;
+    border: 1px solid #3f6fd8;
+    color: #ffffff;
+
+    &:hover {
+        background: #335bc0;
+    }
+}
+
+.empty-tip {
+    text-align: center;
+    padding: 1.2vw 0;
+    color: #6b7280;
+}
+
+.tip-main {
+    margin: 0 0 0.4vw;
+    font-size: 0.8vw;
+    color: #4b5563;
+}
+
+.tip-sub {
+    margin: 0;
+    font-size: 0.68vw;
+    line-height: 1.6;
+}
+
+/* 滑块与取色器 */
+input[type='range'] {
+    width: 100%;
+    accent-color: #3f6fd8;
+    cursor: pointer;
+}
+
+.color-input {
+    width: 2.2vw;
+    height: 1.5vw;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.35vw;
+    background: none;
+    cursor: pointer;
+}
+
+.color-input::-webkit-color-swatch-wrapper {
+    padding: 0.1vw;
+}
+
+.color-input::-webkit-color-swatch {
+    border: none;
+    border-radius: 0.2vw;
+}
+
+.color-input::-moz-color-swatch {
+    border: none;
+    border-radius: 0.2vw;
+}
