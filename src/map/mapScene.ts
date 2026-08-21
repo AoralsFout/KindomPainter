@@ -11,6 +11,7 @@ import {
 } from './constants';
 import { MapInputController } from './inputController';
 import { createTerrainGeometry } from './terrainSurface';
+import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrainPicker';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -103,6 +104,18 @@ export class MapScene {
         const previousGeometry = this.terrain.geometry;
         this.terrain.geometry = createTerrainGeometry(terrainConfig, terrainResolution);
         previousGeometry.dispose();
+    }
+
+    /**
+     * 从客户端像素坐标拾取真实地形表面，返回世界坐标与逻辑 (u, v)。
+     * 命中的是位移后的三维网格而非 y=0 平面；地图之外的射线返回 null。
+     */
+    pickTerrain(clientX: number, clientY: number): TerrainPickResult | null {
+        if (this.disposed) return null;
+        const ndc = clientToNdc(clientX, clientY, this.container.getBoundingClientRect());
+        this.camera.updateMatrixWorld();
+        this.terrain.updateMatrixWorld();
+        return pickTerrainPoint(this.camera, this.terrain, ndc.x, ndc.y);
     }
 
     dispose(): void {
