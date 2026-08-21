@@ -1,7 +1,8 @@
 import { computed, ref } from 'vue';
+import { DEFAULT_TERRAIN_SEED } from '@/domain/terrain';
 import { createSeededNoise } from '@/terrain/noise';
 
-const seed = ref('1145141919810');
+const seed = ref(DEFAULT_TERRAIN_SEED);
 const noise = computed(() => createSeededNoise(seed.value));
 
 export function useTerrainSeed() {

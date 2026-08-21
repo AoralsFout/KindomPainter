@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PROJECT_VERSION } from './model';
 import { createEmptyWorldProject } from './project';
 import { makeEmptyProjectFixture } from './testing/projectFixtures';
+import { createDefaultTerrainConfig } from './terrain';
 
 describe('createEmptyWorldProject', () => {
     it('creates a real empty world with one empty root branch', () => {
@@ -15,6 +16,7 @@ describe('createEmptyWorldProject', () => {
             version: PROJECT_VERSION,
             id: 'project:generated',
             name: '未命名世界',
+            terrain: createDefaultTerrainConfig(),
             countries: [],
             branches: [
                 { id: 'branch:generated', name: '主世界线', events: [] },

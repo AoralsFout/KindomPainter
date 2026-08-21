@@ -1,42 +1,19 @@
 import type { NoiseFunction2D } from 'simplex-noise';
 import {
+    createDefaultTerrainConfig,
+    terrainGenerationConfigOf,
+    type TerrainGenerationConfig,
+} from '@/domain/terrain';
+import {
     fbm,
     ridgedMultifractal,
-    type FbmOptions,
-    type RidgedMultifractalOptions,
 } from './noise';
 
-export interface TerrainGenerationOptions {
-    sampleWidth: number;
-    sampleHeight: number;
-    noiseScale: number;
-    mountainScale: number;
-    seaLevel: number;
-    mountainMaskRange: number;
-    land: FbmOptions;
-    mountains: RidgedMultifractalOptions;
-}
+export type TerrainGenerationOptions = TerrainGenerationConfig;
 
-export const DEFAULT_TERRAIN_OPTIONS: TerrainGenerationOptions = {
-    sampleWidth: 1000,
-    sampleHeight: 700,
-    noiseScale: 0.005,
-    mountainScale: 4,
-    seaLevel: 0.3,
-    mountainMaskRange: 0.2,
-    land: {
-        octaves: 6,
-        lacunarity: 2,
-        persistence: 0.5,
-        rotationStep: Math.PI / 4,
-    },
-    mountains: {
-        octaves: 6,
-        lacunarity: 2,
-        gain: 0.5,
-        ridgeOffset: 0.9,
-    },
-};
+export const DEFAULT_TERRAIN_OPTIONS: TerrainGenerationOptions = terrainGenerationConfigOf(
+    createDefaultTerrainConfig(),
+);
 
 // 矩形中心到边界的衰减：中心为 1，任意边缘为 0。
 function rectangularCenterFalloff(

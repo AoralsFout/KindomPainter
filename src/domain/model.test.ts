@@ -6,6 +6,7 @@ import {
     type WorldChange,
     type WorldProject,
 } from './model';
+import { createDefaultTerrainConfig } from './terrain';
 
 const territoryChange: TerritoryOverlayChange = {
     type: 'territory-overlay',
@@ -37,6 +38,7 @@ describe('version 1 world model', () => {
             version: PROJECT_VERSION,
             id: 'project-1',
             name: '群山纪元',
+            terrain: createDefaultTerrainConfig('model-test'),
             countries: [
                 { id: 'country-1', name: '阿尔达', color: '#c65353' },
             ],

@@ -1,3 +1,5 @@
+import type { TerrainConfig } from './terrain';
+
 export const PROJECT_VERSION = 1 as const;
 
 export type ProjectVersion = typeof PROJECT_VERSION;
@@ -143,6 +145,7 @@ export interface WorldProject {
     version: ProjectVersion;
     id: EntityId;
     name: string;
+    terrain: TerrainConfig;
     countries: Country[];
     branches: WorldBranch[];
     rootBranchId: EntityId;

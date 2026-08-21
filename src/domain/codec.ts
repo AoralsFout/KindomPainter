@@ -110,6 +110,65 @@ function validatePoint(
     }
 }
 
+function validateFiniteNumber(
+    value: unknown,
+    path: string,
+    issues: ProjectValidationIssue[],
+    options: { min?: number; max?: number; integer?: boolean } = {},
+): void {
+    const validNumber = typeof value === 'number' && Number.isFinite(value);
+    const validInteger = !options.integer || Number.isSafeInteger(value);
+    const validMinimum = options.min === undefined || (validNumber && value >= options.min);
+    const validMaximum = options.max === undefined || (validNumber && value <= options.max);
+    if (!validNumber || !validInteger || !validMinimum || !validMaximum) {
+        const range = options.min !== undefined || options.max !== undefined
+            ? `，范围 ${options.min ?? '-∞'} 到 ${options.max ?? '+∞'}`
+            : '';
+        addIssue(issues, path, `必须是${options.integer ? '安全整数' : '有限数字'}${range}`);
+    }
+}
+
+function validateTerrain(
+    value: unknown,
+    path: string,
+    issues: ProjectValidationIssue[],
+): void {
+    if (!isRecord(value)) {
+        addIssue(issues, path, '必须是地形配置对象');
+        return;
+    }
+    validateRequiredString(value.seed, `${path}.seed`, issues);
+    validateFiniteNumber(value.sampleWidth, `${path}.sampleWidth`, issues, { min: 1, integer: true });
+    validateFiniteNumber(value.sampleHeight, `${path}.sampleHeight`, issues, { min: 1, integer: true });
+    validateFiniteNumber(value.noiseScale, `${path}.noiseScale`, issues, { min: Number.EPSILON });
+    validateFiniteNumber(value.mountainScale, `${path}.mountainScale`, issues, { min: Number.EPSILON });
+    validateFiniteNumber(value.seaLevel, `${path}.seaLevel`, issues, { min: 0, max: 1 });
+    validateFiniteNumber(
+        value.mountainMaskRange,
+        `${path}.mountainMaskRange`,
+        issues,
+        { min: Number.EPSILON, max: 1 },
+    );
+
+    if (!isRecord(value.land)) {
+        addIssue(issues, `${path}.land`, '必须是陆地噪声配置');
+    } else {
+        validateFiniteNumber(value.land.octaves, `${path}.land.octaves`, issues, { min: 1, integer: true });
+        validateFiniteNumber(value.land.lacunarity, `${path}.land.lacunarity`, issues, { min: Number.EPSILON });
+        validateFiniteNumber(value.land.persistence, `${path}.land.persistence`, issues, { min: 0, max: 1 });
+        validateFiniteNumber(value.land.rotationStep, `${path}.land.rotationStep`, issues);
+    }
+
+    if (!isRecord(value.mountains)) {
+        addIssue(issues, `${path}.mountains`, '必须是山脉噪声配置');
+    } else {
+        validateFiniteNumber(value.mountains.octaves, `${path}.mountains.octaves`, issues, { min: 1, integer: true });
+        validateFiniteNumber(value.mountains.lacunarity, `${path}.mountains.lacunarity`, issues, { min: Number.EPSILON });
+        validateFiniteNumber(value.mountains.gain, `${path}.mountains.gain`, issues, { min: 0, max: 1 });
+        validateFiniteNumber(value.mountains.ridgeOffset, `${path}.mountains.ridgeOffset`, issues, { min: 0, max: 2 });
+    }
+}
+
 function validatePointArray(
     value: unknown,
     path: string,
@@ -303,6 +362,7 @@ export function validateWorldProject(value: unknown): ProjectValidationResult {
     }
     validateRequiredString(value.id, '$.id', issues);
     validateRequiredString(value.name, '$.name', issues);
+    validateTerrain(value.terrain, '$.terrain', issues);
 
     const countryIds = new Set<string>();
     if (!Array.isArray(value.countries)) {

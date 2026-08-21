@@ -1,11 +1,13 @@
 import { createUniqueEntityId, type EntityKind } from './identity';
 import { PROJECT_VERSION, type EntityId, type WorldProject } from './model';
+import { createDefaultTerrainConfig } from './terrain';
 
 export interface CreateWorldProjectInput {
     name?: string;
     id?: EntityId;
     rootBranchId?: EntityId;
     rootBranchName?: string;
+    terrainSeed?: string;
 }
 
 export type EntityIdFactory = (
@@ -24,6 +26,7 @@ export function createEmptyWorldProject(
         version: PROJECT_VERSION,
         id: projectId,
         name: input.name ?? '未命名世界',
+        terrain: createDefaultTerrainConfig(input.terrainSeed),
         countries: [],
         branches: [
             {
