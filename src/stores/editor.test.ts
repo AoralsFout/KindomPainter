@@ -1,0 +1,23 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { useEditorStore } from './editor';
+
+describe('editor store', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+    });
+
+    it('starts in non-mutating browse mode', () => {
+        expect(useEditorStore().activeTool).toBe('cursor');
+    });
+
+    it('selects the territory tool without country brush parameters', () => {
+        const store = useEditorStore();
+
+        store.selectTool('country');
+
+        expect(store.activeTool).toBe('country');
+        expect(store).not.toHaveProperty('country');
+        expect(store).not.toHaveProperty('selection');
+    });
+});

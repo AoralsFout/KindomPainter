@@ -24,35 +24,26 @@ const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
 <template>
     <aside class="right-panel panel">
         <header class="panel-header">
-            <h2>画笔属性</h2>
+            <h2>工具设置</h2>
             <span class="tool-name">{{ activeToolDef.label }}</span>
         </header>
 
-        <!-- 鼠标工具:没有可配置的画笔属性 -->
+        <!-- 浏览工具没有可配置项。 -->
         <div v-if="activeTool === 'cursor'" class="empty-tip">
             <p class="tip-main">{{ activeToolDef.hint }}</p>
-            <p class="tip-sub">在下方工具栏选择画笔<br />以配置其属性</p>
+            <p class="tip-sub">浏览模式不会修改世界</p>
         </div>
 
         <template v-else>
             <p class="tool-hint">{{ activeToolDef.hint }}</p>
 
-            <!-- 国家画笔 -->
+            <!-- 国家颜色由系统分配，边界工具没有笔刷参数。 -->
             <section v-if="activeTool === 'country'" class="prop-group">
-                <label class="prop-row">
-                    <span class="prop-label">填充颜色</span>
-                    <input v-model="store.country.color" type="color" class="color-input" />
-                </label>
-                <label class="prop-row">
-                    <span class="prop-label">笔刷尺寸</span>
-                    <input v-model.number="store.country.size" type="range" min="0.2" max="3" step="0.1" />
-                    <span class="prop-value">{{ store.country.size.toFixed(1) }}</span>
-                </label>
-                <label class="prop-row">
-                    <span class="prop-label">边缘硬度</span>
-                    <input v-model.number="store.country.hardness" type="range" min="0" max="1" step="0.05" />
-                    <span class="prop-value">{{ Math.round(store.country.hardness * 100) }}%</span>
-                </label>
+                <div class="rule-card">
+                    <strong>连通区域覆盖</strong>
+                    <p>先创建或选择国家，再从同一连通领土内起笔并回到该区域。</p>
+                    <p>国家代表色由系统自动分配；完成画线后会先预览，不会立即修改历史。</p>
+                </div>
             </section>
 
             <!-- 设施标签 -->
@@ -160,6 +151,25 @@ const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
     display: flex;
     flex-direction: column;
     gap: 0.7vw;
+}
+
+.rule-card {
+    padding: 0.75vw;
+    border: 1px solid rgba(63, 111, 216, 0.22);
+    border-radius: 0.55vw;
+    background: rgba(63, 111, 216, 0.07);
+    color: #374151;
+}
+
+.rule-card strong {
+    font-size: 0.78vw;
+    color: #244f9d;
+}
+
+.rule-card p {
+    margin: 0.45vw 0 0;
+    font-size: 0.68vw;
+    line-height: 1.55;
 }
 
 .prop-row {

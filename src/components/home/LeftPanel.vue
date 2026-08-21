@@ -1,75 +1,62 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { storeToRefs } from 'pinia';
 import { useEditorStore } from '@/stores/editor';
-import type { VirtualCountry } from '@/types/editor';
+import { useProjectStore } from '@/stores/project';
 
-const store = useEditorStore();
-const country = computed<VirtualCountry | null>(() => store.selection?.country ?? null);
-
-const BARS = [
-    { key: 'stability', label: '稳定度', color: '#3fae8f' },
-    { key: 'economy', label: '经济', color: '#3f6fd8' },
-    { key: 'military', label: '军力', color: '#d9534f' },
-] as const;
+const editorStore = useEditorStore();
+const projectStore = useProjectStore();
+const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
 </script>
 
 <template>
     <aside class="left-panel panel">
         <header class="panel-header">
-            <h2>选中对象</h2>
-            <button v-if="country" class="ghost-btn" @click="store.clearSelection()">清除</button>
+            <h2>世界</h2>
+            <span class="year-label">{{ currentDate.year }} 年</span>
         </header>
 
-        <div v-if="!country" class="empty-tip">
-            <p class="tip-main">未选中对象</p>
-            <p class="tip-sub">点击地图上的国家查看信息<br />(拾取功能尚未实现)</p>
-        </div>
+        <section class="world-card">
+            <span class="section-caption">当前项目</span>
+            <strong class="project-name">{{ project.name }}</strong>
+        </section>
 
-        <template v-else>
-            <span class="object-kind">国家</span>
+        <section class="tree-section">
+            <h3>世界线</h3>
+            <button
+                v-for="branch in project.branches"
+                :key="branch.id"
+                type="button"
+                class="tree-item"
+                :class="{ active: branch.id === activeBranchId }"
+                @click="projectStore.selectBranch(branch.id)"
+            >
+                <span class="branch-dot"></span>
+                <span>{{ branch.name }}</span>
+                <small>{{ branch.events.length }} 个事件</small>
+            </button>
+        </section>
 
-            <section class="country-card">
-                <div class="country-head">
-                    <span class="flag-dot" :style="{ background: country.color }"></span>
-                    <h3 class="country-name">{{ country.name }}</h3>
-                </div>
-
-                <dl class="country-fields">
-                    <div class="field">
-                        <dt>首都</dt>
-                        <dd>{{ country.capital }}</dd>
-                    </div>
-                    <div class="field">
-                        <dt>人口</dt>
-                        <dd>{{ country.population.toLocaleString() }} 万</dd>
-                    </div>
-                    <div class="field">
-                        <dt>面积</dt>
-                        <dd>{{ country.area.toLocaleString() }} 万 km²</dd>
-                    </div>
-                    <div class="field">
-                        <dt>主要城市</dt>
-                        <dd>{{ country.cities }} 座</dd>
-                    </div>
-                    <div class="field">
-                        <dt>主要地形</dt>
-                        <dd>{{ country.terrain }}</dd>
-                    </div>
-                </dl>
-
-                <div class="country-bars">
-                    <div v-for="bar in BARS" :key="bar.key" class="bar-row">
-                        <span class="bar-label">{{ bar.label }}</span>
-                        <div class="bar-track">
-                            <i class="bar-fill" :style="{ width: `${country[bar.key]}%`, background: bar.color }"></i>
-                        </div>
-                        <b class="bar-value">{{ country[bar.key] }}</b>
-                    </div>
-                </div>
-            </section>
-
-            <button class="primary-btn" @click="store.selectVirtualCountry()">切换虚拟国家</button>
-        </template>
+        <section class="tree-section country-section">
+            <h3>国家</h3>
+            <div v-if="project.countries.length === 0" class="empty-tip compact">
+                <p class="tip-main">尚未创建国家</p>
+                <p class="tip-sub">国家会在首次领土覆盖确认后出现在这里</p>
+                <button class="primary-btn" type="button" @click="editorStore.selectTool('country')">
+                    准备创建第一个国家
+                </button>
+            </div>
+            <template v-else>
+                <button
+                    v-for="country in project.countries"
+                    :key="country.id"
+                    type="button"
+                    class="tree-item"
+                >
+                    <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
+                    <span>{{ country.name }}</span>
+                </button>
+            </template>
+        </section>
     </aside>
 </template>
 
@@ -77,111 +64,100 @@ const BARS = [
 .left-panel {
     display: flex;
     flex-direction: column;
-    gap: 0.8vw;
+    gap: 0.9vw;
     padding: 1vw;
     overflow-y: auto;
 }
 
-.object-kind {
-    align-self: flex-start;
-    font-size: 0.65vw;
-    color: #3f6fd8;
-    border: 1px solid rgba(63, 111, 216, 0.4);
-    background: rgba(63, 111, 216, 0.08);
-    border-radius: 0.3vw;
-    padding: 0.1vw 0.5vw;
+.year-label,
+.section-caption {
+    font-size: 0.68vw;
+    color: #6b7280;
 }
 
-.country-card {
+.world-card {
     display: flex;
     flex-direction: column;
-    gap: 0.7vw;
-    background: #ffffff;
+    gap: 0.25vw;
+    padding: 0.7vw;
     border: 1px solid rgba(0, 0, 0, 0.08);
     border-radius: 0.6vw;
-    padding: 0.8vw;
+    background: rgba(255, 255, 255, 0.75);
 }
 
-.country-head {
-    display: flex;
-    align-items: center;
-    gap: 0.6vw;
-}
-
-.flag-dot {
-    width: 1.1vw;
-    height: 1.1vw;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
-    flex-shrink: 0;
-}
-
-.country-name {
-    margin: 0;
-    font-size: 1.05vw;
+.project-name {
     color: #1f2937;
+    font-size: 0.9vw;
 }
 
-.country-fields {
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35vw;
-}
-
-.field {
-    display: flex;
-    justify-content: space-between;
-    gap: 1vw;
-    font-size: 0.75vw;
-}
-
-.field dt {
-    color: #6b7280;
-    flex-shrink: 0;
-}
-
-.field dd {
-    margin: 0;
-    color: #1f2937;
-    font-weight: 500;
-    text-align: right;
-}
-
-.country-bars {
+.tree-section {
     display: flex;
     flex-direction: column;
     gap: 0.4vw;
 }
 
-.bar-row {
+.tree-section h3 {
+    margin: 0;
+    font-size: 0.72vw;
+    color: #6b7280;
+    font-weight: 600;
+}
+
+.tree-item {
     display: grid;
-    grid-template-columns: 3.2vw 1fr 1.8vw;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    gap: 0.4vw;
-    font-size: 0.7vw;
+    gap: 0.5vw;
+    width: 100%;
+    border: 1px solid transparent;
+    border-radius: 0.45vw;
+    background: transparent;
+    padding: 0.45vw 0.55vw;
+    color: #374151;
+    font-size: 0.74vw;
+    text-align: left;
+    cursor: pointer;
 }
 
-.bar-label {
-    color: #6b7280;
+.tree-item:hover,
+.tree-item.active {
+    background: rgba(63, 111, 216, 0.09);
+    border-color: rgba(63, 111, 216, 0.2);
 }
 
-.bar-track {
-    height: 0.5vw;
-    background: rgba(0, 0, 0, 0.08);
-    border-radius: 0.25vw;
-    overflow: hidden;
+.tree-item small {
+    color: #8a94a3;
+    font-size: 0.62vw;
 }
 
-.bar-fill {
-    display: block;
-    height: 100%;
-    border-radius: 0.25vw;
+.branch-dot,
+.country-dot {
+    width: 0.55vw;
+    height: 0.55vw;
+    border-radius: 50%;
+    flex: none;
 }
 
-.bar-value {
-    color: #1f2937;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
+.branch-dot {
+    border: 2px solid #3f6fd8;
+    background: #ffffff;
+}
+
+.country-dot {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.country-section {
+    min-height: 0;
+}
+
+.empty-tip.compact {
+    padding: 0.8vw 0.5vw;
+    border: 1px dashed rgba(0, 0, 0, 0.14);
+    border-radius: 0.55vw;
+}
+
+.empty-tip .primary-btn {
+    margin-top: 0.7vw;
 }
 </style>
