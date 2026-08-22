@@ -1,7 +1,7 @@
 import type { MapCameraController } from './cameraController';
 
 export class MapInputController {
-    private dragging = false;
+    private dragMode: 'pan-left' | 'pan-right' | 'rotate' | null = null;
     private lastClientX = 0;
     private lastClientY = 0;
     private panEnabled = true;
@@ -15,52 +15,58 @@ export class MapInputController {
         canvas.addEventListener('pointerdown', this.handlePointerDown);
         host.addEventListener('pointermove', this.handlePointerMove);
         host.addEventListener('pointerup', this.handlePointerUp);
+        host.addEventListener('pointercancel', this.handlePointerUp);
         canvas.addEventListener('wheel', this.handleWheel, { passive: false });
     }
 
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        this.dragging = false;
+        this.dragMode = null;
         this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
         this.host.removeEventListener('pointermove', this.handlePointerMove);
         this.host.removeEventListener('pointerup', this.handlePointerUp);
+        this.host.removeEventListener('pointercancel', this.handlePointerUp);
         this.canvas.removeEventListener('wheel', this.handleWheel);
     }
 
     setPanEnabled(enabled: boolean): void {
         this.panEnabled = enabled;
-        if (!enabled) this.dragging = false;
+        if (!enabled && this.dragMode === 'pan-left') this.dragMode = null;
     }
 
     private readonly handlePointerDown = (event: PointerEvent): void => {
-        if (event.button !== 0 || !this.panEnabled) return;
-        this.dragging = true;
+        if (event.button === 0 && this.panEnabled) this.dragMode = 'pan-left';
+        else if (event.button === 2) this.dragMode = 'pan-right';
+        else if (event.button === 1) this.dragMode = 'rotate';
+        else return;
+        if (event.button !== 0) event.preventDefault();
         this.lastClientX = event.clientX;
         this.lastClientY = event.clientY;
     };
 
     private readonly handlePointerMove = (event: PointerEvent): void => {
-        if (!this.dragging) return;
-        if (!this.panEnabled) {
-            this.dragging = false;
+        if (!this.dragMode) return;
+        if (this.dragMode === 'pan-left' && !this.panEnabled) {
+            this.dragMode = null;
             return;
         }
         const deltaX = event.clientX - this.lastClientX;
         const deltaY = event.clientY - this.lastClientY;
         this.lastClientX = event.clientX;
         this.lastClientY = event.clientY;
-        this.cameraController.panFromPointer(
-            event.clientX,
-            event.clientY,
-            deltaX,
-            deltaY,
-            this.canvas.getBoundingClientRect(),
-        );
+        if (this.dragMode === 'rotate') this.cameraController.rotate(deltaX, deltaY);
+        else this.cameraController.panFromPointer(
+                event.clientX,
+                event.clientY,
+                deltaX,
+                deltaY,
+                this.canvas.getBoundingClientRect(),
+            );
     };
 
     private readonly handlePointerUp = (): void => {
-        this.dragging = false;
+        this.dragMode = null;
     };
 
     private readonly handleWheel = (event: WheelEvent): void => {

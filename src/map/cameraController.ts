@@ -5,6 +5,8 @@ import {
     CAMERA_INITIAL_HEIGHT,
     CAMERA_TILT_MAX,
     CAMERA_TILT_MIN,
+    CAMERA_TILT_ROTATE_MAX,
+    CAMERA_ROTATE_SPEED,
     CAMERA_ZOOM_SPEED,
     MAP_HEIGHT,
     MAP_WIDTH,
@@ -29,6 +31,8 @@ export function cameraTiltForHeight(height: number): number {
 export class MapCameraController {
     readonly target = new THREE.Vector3(0, 0, 0);
     private height = CAMERA_INITIAL_HEIGHT;
+    private azimuth = 0;
+    private tiltOffset = 0;
     private readonly raycaster = new THREE.Raycaster();
     private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     private readonly groundPoint = new THREE.Vector3();
@@ -41,11 +45,26 @@ export class MapCameraController {
         return this.height;
     }
 
+    get currentAzimuth(): number {
+        return this.azimuth;
+    }
+
     zoom(deltaY: number): void {
         this.height = THREE.MathUtils.clamp(
             this.height * Math.exp(deltaY * CAMERA_ZOOM_SPEED),
             CAMERA_HEIGHT_MIN,
             CAMERA_HEIGHT_MAX,
+        );
+        this.placeCamera();
+    }
+
+    rotate(deltaX: number, deltaY: number): void {
+        this.azimuth -= deltaX * CAMERA_ROTATE_SPEED;
+        const baseTilt = cameraTiltForHeight(this.height);
+        this.tiltOffset = THREE.MathUtils.clamp(
+            this.tiltOffset + deltaY * CAMERA_ROTATE_SPEED,
+            -baseTilt,
+            CAMERA_TILT_ROTATE_MAX - baseTilt,
         );
         this.placeCamera();
     }
@@ -81,7 +100,11 @@ export class MapCameraController {
     }
 
     private placeCamera(): void {
-        const tilt = cameraTiltForHeight(this.height);
+        const tilt = THREE.MathUtils.clamp(
+            cameraTiltForHeight(this.height) + this.tiltOffset,
+            CAMERA_TILT_MIN,
+            CAMERA_TILT_ROTATE_MAX,
+        );
         const depthOffset = this.height * Math.tan(tilt);
         this.target.x = THREE.MathUtils.clamp(this.target.x, -MAP_WIDTH / 2, MAP_WIDTH / 2);
         this.target.z = THREE.MathUtils.clamp(
@@ -90,9 +113,9 @@ export class MapCameraController {
             MAP_HEIGHT / 2 - depthOffset,
         );
         this.camera.position.set(
-            this.target.x,
+            this.target.x + Math.sin(this.azimuth) * depthOffset,
             this.target.y + this.height,
-            this.target.z + depthOffset,
+            this.target.z + Math.cos(this.azimuth) * depthOffset,
         );
         this.camera.lookAt(this.target);
         this.camera.updateMatrixWorld();

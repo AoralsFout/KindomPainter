@@ -35,4 +35,19 @@ describe('map camera controller', () => {
         expect(controller.target.toArray()).toEqual([0, 0, 0]);
         expect(camera.position.toArray()).toEqual([0, CAMERA_HEIGHT_MAX, 0]);
     });
+
+    it('rotates azimuth and tilt while preserving the look target', () => {
+        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+        const controller = new MapCameraController(camera);
+        const before = camera.position.clone();
+
+        controller.rotate(30, 40);
+
+        expect(controller.currentAzimuth).not.toBe(0);
+        expect(camera.position.equals(before)).toBe(false);
+        const direction = new THREE.Vector3();
+        camera.getWorldDirection(direction);
+        const expected = controller.target.clone().sub(camera.position).normalize();
+        expect(direction.distanceTo(expected)).toBeLessThan(1e-8);
+    });
 });

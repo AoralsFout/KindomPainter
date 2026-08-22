@@ -14,6 +14,8 @@ export const CAMERA_INITIAL_HEIGHT = 8;
 export const CAMERA_TILT_MIN = 0;
 export const CAMERA_TILT_MAX = 1.05;
 export const CAMERA_ZOOM_SPEED = 0.001;
+export const CAMERA_ROTATE_SPEED = 0.005;
+export const CAMERA_TILT_ROTATE_MAX = 1.25;
 
 export const SEA_HALF_SIZE = 200;
 export const FOG_NEAR = 10;
