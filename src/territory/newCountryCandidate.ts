@@ -23,18 +23,16 @@ export type NewCountryCandidateInvalidReason =
     | 'start-outside-map'
     | 'end-outside-map'
     | 'stroke-outside-map'
-    | 'start-on-water'
-    | 'end-on-water'
     | 'start-not-unclaimed'
     | 'end-not-unclaimed'
     | 'different-unclaimed-components'
     | 'endpoints-too-far'
     | 'degenerate-stroke'
-    | 'stroke-crosses-water'
-    | 'stroke-crosses-claimed-land'
+    | 'stroke-crosses-claimed-territory'
     | 'stroke-leaves-source-component'
-    | 'no-enclosed-land'
-    | 'encloses-non-source-land';
+    | 'no-enclosed-territory'
+    | 'no-land-in-enclosure'
+    | 'encloses-non-source-territory';
 
 export type NewCountryCandidateResult =
     | {
@@ -45,6 +43,8 @@ export type NewCountryCandidateResult =
         readonly sourceComponentCellCount: number;
         readonly stroke: readonly NormalizedPoint[];
         readonly cells: Uint32Array;
+        readonly landCellCount: number;
+        readonly waterCellCount: number;
         readonly previewBits: Uint8Array;
         readonly affectedCells: CompressedCellSet;
     }
@@ -62,10 +62,6 @@ export interface NewCountryCandidateInput {
 
 function invalid(reason: NewCountryCandidateInvalidReason): NewCountryCandidateResult {
     return Object.freeze({ status: 'invalid', reason });
-}
-
-function hasBit(bits: Uint8Array, cellIndex: number): boolean {
-    return (bits[cellIndex >>> 3]! & (1 << (cellIndex & 7))) !== 0;
 }
 
 function isPointInsideMap(point: NormalizedPoint): boolean {
@@ -90,7 +86,7 @@ function validateFixedInputs(
     }
 }
 
-/** 计算任意时点同一无主连通区内部闭合圈选的新国家候选。 */
+/** 计算任意时点同一无主水陆连通区内部闭合圈选的新国家候选。 */
 export function calculateNewCountryCandidate(
     input: NewCountryCandidateInput,
 ): NewCountryCandidateResult {
@@ -107,8 +103,6 @@ export function calculateNewCountryCandidate(
 
     const startCellIndex = normalizedPointToTerritoryCellIndex(firstPoint)!;
     const endCellIndex = normalizedPointToTerritoryCellIndex(lastPoint)!;
-    if (!hasBit(landMask.bits, startCellIndex)) return invalid('start-on-water');
-    if (!hasBit(landMask.bits, endCellIndex)) return invalid('end-on-water');
     if (ownership.ownerIndexByCell[startCellIndex] !== UNCLAIMED_OWNER_INDEX) {
         return invalid('start-not-unclaimed');
     }
@@ -121,8 +115,7 @@ export function calculateNewCountryCandidate(
         height: landMask.height,
         cellCount: landMask.cellCount,
         isIncluded(cellIndex) {
-            return hasBit(landMask.bits, cellIndex)
-                && ownership.ownerIndexByCell[cellIndex] === UNCLAIMED_OWNER_INDEX;
+            return ownership.ownerIndexByCell[cellIndex] === UNCLAIMED_OWNER_INDEX;
         },
     });
     const sourceLabel = unclaimedComponents.labels[startCellIndex]!;
@@ -134,9 +127,8 @@ export function calculateNewCountryCandidate(
     if (prepared.status === 'invalid') return invalid(prepared.reason);
 
     for (const cellIndex of prepared.closedBarrier.cells) {
-        if (!hasBit(landMask.bits, cellIndex)) return invalid('stroke-crosses-water');
         if (ownership.ownerIndexByCell[cellIndex] !== UNCLAIMED_OWNER_INDEX) {
-            return invalid('stroke-crosses-claimed-land');
+            return invalid('stroke-crosses-claimed-territory');
         }
         if (unclaimedComponents.labels[cellIndex] !== sourceLabel) {
             return invalid('stroke-leaves-source-component');
@@ -162,11 +154,9 @@ export function calculateNewCountryCandidate(
     });
     if (enclosure.status === 'invalid') {
         if (enclosure.reason === 'no-enclosed-territory'
-            || enclosure.reason === 'no-land-in-enclosure') return invalid('no-enclosed-land');
-        if (enclosure.reason === 'encloses-non-source-territory') {
-            return invalid('encloses-non-source-land');
-        }
-        if (enclosure.reason === 'stroke-leaves-source-component') return invalid(enclosure.reason);
+            || enclosure.reason === 'no-land-in-enclosure'
+            || enclosure.reason === 'encloses-non-source-territory'
+            || enclosure.reason === 'stroke-leaves-source-component') return invalid(enclosure.reason);
         throw new Error(`新国家候选内部状态不一致：${enclosure.reason}`);
     }
 
@@ -179,6 +169,8 @@ export function calculateNewCountryCandidate(
         sourceComponentCellCount: component.cellCount,
         stroke: Object.freeze(prepared.simplifiedPoints.map((point) => ({ ...point }))),
         cells: enclosure.cells,
+        landCellCount: enclosure.interiorLandCellCount + enclosure.boundaryLandCellCount,
+        waterCellCount: enclosure.interiorWaterCellCount + enclosure.boundaryWaterCellCount,
         previewBits: enclosure.bits,
         affectedCells,
     });

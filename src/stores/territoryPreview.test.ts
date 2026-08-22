@@ -15,6 +15,8 @@ function fakeCandidate(): ValidNewCountryCandidate {
         sourceComponentCellCount: 10,
         stroke: Object.freeze([{ u: 0.1, v: 0.1 }, { u: 0.2, v: 0.2 }]),
         cells: new Uint32Array([0]),
+        landCellCount: 1,
+        waterCellCount: 0,
         previewBits,
         affectedCells: { encoding: 'rle-v1', runs: [{ start: 0, length: 1 }] },
     };
