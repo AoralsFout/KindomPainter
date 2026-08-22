@@ -4,6 +4,9 @@ import TopBar from '@/components/home/TopBar.vue';
 import LeftPanel from '@/components/home/LeftPanel.vue';
 import RightPanel from '@/components/home/RightPanel.vue';
 import EditorToolbar from '@/components/home/EditorToolbar.vue';
+import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
+
+useTerritoryDerivedStore().start();
 </script>
 
 <template>
