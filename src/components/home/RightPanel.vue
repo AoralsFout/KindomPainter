@@ -115,7 +115,7 @@ function randomizeSeed(): void {
 async function copySeed(): Promise<void> {
     try {
         if (!navigator.clipboard) throw new Error('clipboard unavailable');
-        await navigator.clipboard.writeText(terrainSettings.effectiveTerrain.seed);
+        await navigator.clipboard.writeText(seedInput.value.trim());
         errorMessage.value = '';
         statusMessage.value = '种子已复制';
     } catch {

@@ -4,6 +4,7 @@
             ref="canvasRef"
             class="map-canvas"
             :class="{ 'is-pan-tool': store.activeTool === 'cursor' }"
+            @contextmenu.prevent
         ></canvas>
     </div>
 </template>
