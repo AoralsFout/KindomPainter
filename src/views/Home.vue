@@ -9,9 +9,13 @@ import TerritoryOverlayDialog from '@/components/home/TerritoryOverlayDialog.vue
 import TimelineBar from '@/components/home/TimelineBar.vue';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 import { useTimelineKeyboard } from '@/composables/useTimelineKeyboard';
+import { useEditorStore } from '@/stores/editor';
+import { storeToRefs } from 'pinia';
 
 useTerritoryDerivedStore().start();
 useTimelineKeyboard();
+const editorStore = useEditorStore();
+const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
 </script>
 
 <template>
@@ -22,12 +26,14 @@ useTimelineKeyboard();
         <!-- 编辑器覆盖层:上 = 标题栏,中 = 左右面板,下 = 工具栏 -->
         <div class="home-userinterface">
             <TopBar class="ui-top" />
-            <div class="ui-mid">
-                <LeftPanel class="ui-left" />
+            <div class="ui-mid" :class="{ 'left-collapsed': leftPanelCollapsed, 'right-collapsed': rightPanelCollapsed }">
+                <LeftPanel v-show="!leftPanelCollapsed" class="ui-left" />
                 <div class="ui-center"></div>
-                <RightPanel class="ui-right" />
+                <RightPanel v-show="!rightPanelCollapsed" class="ui-right" />
             </div>
             <EditorToolbar class="ui-bottom" />
+            <button class="panel-toggle left-toggle" :class="{ collapsed: leftPanelCollapsed }" type="button" :title="leftPanelCollapsed ? '展开左栏' : '收起左栏'" @click="editorStore.toggleLeftPanel">{{ leftPanelCollapsed ? '›' : '‹' }}</button>
+            <button class="panel-toggle right-toggle" :class="{ collapsed: rightPanelCollapsed }" type="button" :title="rightPanelCollapsed ? '展开右栏' : '收起右栏'" @click="editorStore.toggleRightPanel">{{ rightPanelCollapsed ? '‹' : '›' }}</button>
         </div>
 
         <CountryCreationDialog />
@@ -64,6 +70,10 @@ useTimelineKeyboard();
     min-height: 0;
 }
 
+.ui-mid.left-collapsed { grid-template-columns: 0 auto 20vw; }
+.ui-mid.right-collapsed { grid-template-columns: 20vw auto 0; }
+.ui-mid.left-collapsed.right-collapsed { grid-template-columns: 0 auto 0; }
+
 .ui-center {
     min-width: 0;
 }
@@ -83,4 +93,23 @@ useTimelineKeyboard();
 .ui-right {
     min-height: 0;
 }
+
+.panel-toggle {
+    position: fixed;
+    top: 50%;
+    z-index: 30;
+    width: 1.5rem;
+    height: 3rem;
+    border: 1px solid rgb(100 116 139 / 35%);
+    color: #315cae;
+    background: rgb(255 255 255 / 92%);
+    box-shadow: 0 .2rem .6rem rgb(15 23 42 / 14%);
+    pointer-events: auto;
+    cursor: pointer;
+    transform: translateY(-50%);
+}
+.left-toggle { left: 20vw; border-radius: 0 .4rem .4rem 0; }
+.left-toggle.collapsed { left: 0; }
+.right-toggle { right: 20vw; border-radius: .4rem 0 0 .4rem; }
+.right-toggle.collapsed { right: 0; }
 </style>

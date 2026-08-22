@@ -45,4 +45,15 @@ describe('editor store', () => {
         store.setTerrainPickDebugEnabled(true);
         expect(store.terrainPickDebugEnabled).toBe(true);
     });
+
+    it('collapses side panels independently as session-only state', () => {
+        const store = useEditorStore();
+        expect(store.leftPanelCollapsed).toBe(false);
+        expect(store.rightPanelCollapsed).toBe(false);
+        store.toggleLeftPanel();
+        expect(store.leftPanelCollapsed).toBe(true);
+        expect(store.rightPanelCollapsed).toBe(false);
+        store.toggleRightPanel();
+        expect(store.rightPanelCollapsed).toBe(true);
+    });
 });

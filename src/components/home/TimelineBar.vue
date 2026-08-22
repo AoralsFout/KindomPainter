@@ -3,8 +3,10 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { sortTimelineEvents, timelineEditingBounds } from '@/domain/timeline';
 import { useProjectStore } from '@/stores/project';
+import { useEditorStore } from '@/stores/editor';
 
 const projectStore = useProjectStore();
+const editorStore = useEditorStore();
 const { activeBranch, currentDate, currentEventId, isTimelinePlaying, playbackSpeed } = storeToRefs(projectStore);
 const events = computed(() => sortTimelineEvents(activeBranch.value?.events ?? []));
 const maximumYear = computed(() => timelineEditingBounds(events.value, currentDate.value).maximumYear);
@@ -66,7 +68,7 @@ watch([currentDate, pixelsPerYear], async () => {
 </script>
 
 <template>
-    <section class="timeline-bar panel" aria-label="历史时间线">
+    <section class="timeline-bar panel" :class="{ 'left-expanded': !editorStore.leftPanelCollapsed, 'right-expanded': !editorStore.rightPanelCollapsed }" aria-label="历史时间线">
         <div class="timeline-controls">
             <button type="button" class="step-btn play-btn" :title="isTimelinePlaying ? '暂停' : '播放'" @click="togglePlayback">{{ isTimelinePlaying ? 'Ⅱ' : '▶' }}</button>
             <button type="button" class="step-btn" title="上一个事件" @click="step(-1)">◀</button>
@@ -86,7 +88,9 @@ watch([currentDate, pixelsPerYear], async () => {
 </template>
 
 <style scoped>
-.timeline-bar { position: fixed; right: 22vw; bottom: 4.7vw; left: 22vw; z-index: 20; display: flex; flex-direction: column; gap: .35rem; padding: .45rem .6rem; border-radius: .65rem; box-shadow: 0 .4rem 1rem rgb(15 23 42 / 16%); pointer-events: auto; }
+.timeline-bar { position: fixed; right: 2vw; bottom: 4.7vw; left: 2vw; z-index: 20; display: flex; flex-direction: column; gap: .35rem; padding: .45rem .6rem; border-radius: .65rem; box-shadow: 0 .4rem 1rem rgb(15 23 42 / 16%); pointer-events: auto; transition: left .18s ease, right .18s ease; }
+.timeline-bar.left-expanded { left: 22vw; }
+.timeline-bar.right-expanded { right: 22vw; }
 .timeline-controls { display: flex; gap: .45rem; align-items: center; min-width: 0; color: #374151; font-size: .68rem; }
 .timeline-controls strong { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-controls label { display: flex; gap: .25rem; align-items: center; color: #6b7280; }

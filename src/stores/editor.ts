@@ -18,6 +18,8 @@ export const useEditorStore = defineStore('editor', () => {
     const rightPanelTab = ref<RightPanelTab>('inspector');
     const terrainMeshQuality = ref<TerrainMeshQuality>(DEFAULT_TERRAIN_MESH_QUALITY);
     const terrainPickDebugEnabled = ref(false);
+    const leftPanelCollapsed = ref(false);
+    const rightPanelCollapsed = ref(false);
 
     const facility = reactive<FacilityBrushOptions>({ color: '#e89b3c', size: 1, shape: 'circle' });
     const path = reactive<PathBrushOptions>({ color: '#4a7fe0', width: 3, style: 'solid' });
@@ -39,11 +41,16 @@ export const useEditorStore = defineStore('editor', () => {
         terrainPickDebugEnabled.value = enabled;
     };
 
+    const toggleLeftPanel = () => { leftPanelCollapsed.value = !leftPanelCollapsed.value; };
+    const toggleRightPanel = () => { rightPanelCollapsed.value = !rightPanelCollapsed.value; };
+
     return {
         activeTool,
         rightPanelTab,
         terrainMeshQuality,
         terrainPickDebugEnabled,
+        leftPanelCollapsed,
+        rightPanelCollapsed,
         facility,
         path,
         arrow,
@@ -51,5 +58,7 @@ export const useEditorStore = defineStore('editor', () => {
         setTerrainMeshQuality,
         setTerrainPickDebugEnabled,
         openRightPanelTab,
+        toggleLeftPanel,
+        toggleRightPanel,
     };
 });
