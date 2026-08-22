@@ -5,6 +5,7 @@ import {
     type WorldProject,
 } from './model';
 import { isValidEventOrder, isValidWorldDate } from './timeline';
+import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
 
 export interface ProjectValidationIssue {
     path: string;
@@ -195,18 +196,37 @@ function validateCompressedCells(
         addIssue(issues, `${path}.runs`, '必须是数组');
         return;
     }
+    let previousEnd = -1;
     value.runs.forEach((run, index) => {
         const runPath = `${path}.runs[${index}]`;
         if (!isRecord(run)) {
             addIssue(issues, runPath, '必须是游程对象');
             return;
         }
-        if (!Number.isSafeInteger(run.start) || (run.start as number) < 0) {
+        const validStart = Number.isSafeInteger(run.start) && (run.start as number) >= 0;
+        const validLength = Number.isSafeInteger(run.length) && (run.length as number) > 0;
+        if (!validStart) {
             addIssue(issues, `${runPath}.start`, '必须是非负安全整数');
         }
-        if (!Number.isSafeInteger(run.length) || (run.length as number) <= 0) {
+        if (!validLength) {
             addIssue(issues, `${runPath}.length`, '必须是正安全整数');
         }
+        if (!validStart || !validLength) return;
+
+        const start = run.start as number;
+        const length = run.length as number;
+        const end = start + length;
+        if (!Number.isSafeInteger(end) || end > TERRITORY_GRID_CELL_COUNT) {
+            addIssue(issues, `${runPath}.length`, '游程不能越过固定领土格网');
+        }
+        if (previousEnd >= 0 && start <= previousEnd) {
+            addIssue(
+                issues,
+                `${runPath}.start`,
+                start === previousEnd ? '相邻游程必须合并' : '游程必须升序且不能重叠',
+            );
+        }
+        previousEnd = Math.max(previousEnd, end);
     });
 }
 

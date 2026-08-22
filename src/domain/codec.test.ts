@@ -7,6 +7,7 @@ import {
     WorldProjectCodecError,
 } from './codec';
 import { makeEmptyProjectFixture } from './testing/projectFixtures';
+import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
 
 function projectWithTerritoryEvent(): WorldProject {
     const project = makeEmptyProjectFixture({
@@ -77,5 +78,26 @@ describe('world project codec', () => {
         expect(() => encodeWorldProject(project)).toThrowError(
             expect.objectContaining<Partial<WorldProjectCodecError>>({ code: 'invalid-project' }),
         );
+    });
+
+    it('rejects territory runs that cross the fixed grid or are not canonical', () => {
+        const outside = projectWithTerritoryEvent();
+        const outsideChange = outside.branches[0]!.events[0]!.changes[0];
+        if (outsideChange?.type !== 'territory-overlay') throw new Error('测试夹具缺少领土事件');
+        outsideChange.affectedCells.runs = [{
+            start: TERRITORY_GRID_CELL_COUNT - 1,
+            length: 2,
+        }];
+
+        const adjacent = projectWithTerritoryEvent();
+        const adjacentChange = adjacent.branches[0]!.events[0]!.changes[0];
+        if (adjacentChange?.type !== 'territory-overlay') throw new Error('测试夹具缺少领土事件');
+        adjacentChange.affectedCells.runs = [
+            { start: 10, length: 2 },
+            { start: 12, length: 1 },
+        ];
+
+        expect(validateWorldProject(outside)).toEqual(expect.objectContaining({ valid: false }));
+        expect(validateWorldProject(adjacent)).toEqual(expect.objectContaining({ valid: false }));
     });
 });
