@@ -16,6 +16,10 @@ import {
     TerritoryPreviewLayer,
     type TerritoryPreviewTextureInput,
 } from './territoryPreviewLayer';
+import {
+    TerritoryOwnershipLayer,
+    type TerritoryOwnershipLayerInput,
+} from './territoryOwnershipLayer';
 import { createTerrainGeometry, createTerrainWorldHeightSampler } from './terrainSurface';
 import { TerritoryStrokeLayer } from './territoryStrokeLayer';
 import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrainPicker';
@@ -45,6 +49,7 @@ export class MapScene {
     private readonly inputController: MapInputController;
     private readonly terrainMaterial: THREE.MeshStandardMaterial;
     private readonly terrain: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+    private readonly territoryOwnershipLayer: TerritoryOwnershipLayer;
     private readonly territoryPreviewLayer: TerritoryPreviewLayer;
     private readonly territoryStrokeLayer: TerritoryStrokeLayer;
     private readonly waterGeometry: THREE.PlaneGeometry;
@@ -88,6 +93,11 @@ export class MapScene {
             this.terrainMaterial,
         );
         this.scene.add(this.terrain);
+        this.territoryOwnershipLayer = new TerritoryOwnershipLayer(
+            this.terrain.geometry,
+            this.terrainWorldHeight,
+        );
+        this.scene.add(this.territoryOwnershipLayer.group);
         this.territoryPreviewLayer = new TerritoryPreviewLayer(this.terrain.geometry);
         this.scene.add(this.territoryPreviewLayer.group);
         this.territoryStrokeLayer = new TerritoryStrokeLayer(this.terrainWorldHeight);
@@ -139,8 +149,10 @@ export class MapScene {
         if (this.disposed) return;
         const previousGeometry = this.terrain.geometry;
         this.terrain.geometry = createTerrainGeometry(terrainConfig, terrainResolution);
+        this.territoryOwnershipLayer.setGeometry(this.terrain.geometry);
         this.territoryPreviewLayer.setGeometry(this.terrain.geometry);
         this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
+        this.territoryOwnershipLayer.reproject(this.terrainWorldHeight);
         this.territoryStrokeLayer.reproject(this.terrainWorldHeight);
         this.clearTerrainPickDebug();
         previousGeometry.dispose();
@@ -150,6 +162,12 @@ export class MapScene {
         if (this.disposed) return;
         if (input) this.territoryPreviewLayer.show(input);
         else this.territoryPreviewLayer.clear();
+    }
+
+    setTerritoryOwnership(input: TerritoryOwnershipLayerInput | null): void {
+        if (this.disposed) return;
+        if (input) this.territoryOwnershipLayer.show(input);
+        else this.territoryOwnershipLayer.clear();
     }
 
     setPanEnabled(enabled: boolean): void {
@@ -203,6 +221,7 @@ export class MapScene {
         this.inputController.dispose();
         this.resizeObserver.disconnect();
         this.renderer.setAnimationLoop(null);
+        this.territoryOwnershipLayer.dispose();
         this.territoryPreviewLayer.dispose();
         this.territoryStrokeLayer.dispose();
         this.terrain.geometry.dispose();

@@ -2,6 +2,7 @@ import { computed, onMounted, onUnmounted, readonly, shallowRef, watch, type Ref
 import { storeToRefs } from 'pinia';
 import { MapScene } from '@/map/mapScene';
 import { useEditorStore } from '@/stores/editor';
+import { useProjectStore } from '@/stores/project';
 import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 import { useTerritoryPreviewStore } from '@/stores/territoryPreview';
@@ -10,6 +11,7 @@ import { TerrainRebuildScheduler } from '@/map/terrainRebuildScheduler';
 import { resolveTerrainPickDebugEnabled } from '@/map/terrainPickDebug';
 import type { TerrainPickResult } from '@/map/terrainPicker';
 import type { NormalizedPoint } from '@/domain/model';
+import { replayTerritoryOwnership } from '@/territory/ownershipReplay';
 
 export interface MapSceneBindings {
     terrainPickDebugAvailable: boolean;
@@ -24,6 +26,7 @@ export function useMapScene(
     canvasRef: Ref<HTMLCanvasElement | null>,
 ): MapSceneBindings {
     const editorStore = useEditorStore();
+    const projectStore = useProjectStore();
     const terrainSettingsStore = useTerrainSettingsStore();
     const territoryDerivedStore = useTerritoryDerivedStore();
     const territoryPreviewStore = useTerritoryPreviewStore();
@@ -33,6 +36,7 @@ export function useMapScene(
         terrainPickDebugEnabled: requestedTerrainPickDebug,
     } = storeToRefs(editorStore);
     const { effectiveTerrain, isPreviewing } = storeToRefs(terrainSettingsStore);
+    const { project, activeBranch, currentDate } = storeToRefs(projectStore);
     const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
         territoryDerivedStore,
     );
@@ -57,6 +61,28 @@ export function useMapScene(
             color: preview.targetColor,
         };
     });
+    const territoryOwnershipInput = computed(() => {
+        const derivedData = territoryDerivedData.value;
+        const branch = activeBranch.value;
+        if (isPreviewing.value
+            || territoryDerivedStatus.value !== 'ready'
+            || !derivedData
+            || !branch
+            || project.value.countries.length === 0) {
+            return null;
+        }
+        const ownership = replayTerritoryOwnership(
+            project.value.countries,
+            branch.events,
+            currentDate.value,
+        );
+        if (!ownership.ownerIndexByCell.some((ownerIndex) => ownerIndex !== 0)) return null;
+        return {
+            ownership,
+            landBits: derivedData.landMask.bits,
+            countries: project.value.countries.map(({ id, color }) => ({ id, color })),
+        };
+    });
     let mapScene: MapScene | null = null;
     const terrainPickDebugAvailable = import.meta.env.DEV;
     const terrainPickDebugEnabled = computed(() => resolveTerrainPickDebugEnabled(
@@ -79,6 +105,10 @@ export function useMapScene(
 
     watch(territoryPreviewInput, (input) => {
         mapScene?.setTerritoryPreview(input);
+    });
+
+    watch(territoryOwnershipInput, (input) => {
+        mapScene?.setTerritoryOwnership(input);
     });
 
     watch(activeTool, (tool) => {
@@ -109,6 +139,7 @@ export function useMapScene(
         const { terrain, resolution } = sceneInput.value;
         mapScene = new MapScene(container, canvas, terrain, resolution, terrainPickDebugAvailable);
         mapScene.setTerrainPickDebugEnabled(terrainPickDebugEnabled.value);
+        mapScene.setTerritoryOwnership(territoryOwnershipInput.value);
         mapScene.setTerritoryPreview(territoryPreviewInput.value);
         mapScene.setPanEnabled(activeTool.value === 'cursor');
         if (terrainPickDebugAvailable) {

@@ -53,14 +53,14 @@ export class TerritoryPreviewLayer {
         this.material = createMaterial();
         this.mesh = new THREE.Mesh(terrainGeometry, this.material);
         this.mesh.position.y = 0.002;
-        this.mesh.renderOrder = 2;
+        this.mesh.renderOrder = 4;
         this.mesh.visible = false;
         this.waterMaterial = createMaterial();
         const waterGeometry = new THREE.PlaneGeometry(MAP_WIDTH, MAP_HEIGHT, 1, 1);
         waterGeometry.rotateX(-Math.PI / 2);
         this.waterMesh = new THREE.Mesh(waterGeometry, this.waterMaterial);
         this.waterMesh.position.y = 0.002;
-        this.waterMesh.renderOrder = 2;
+        this.waterMesh.renderOrder = 4;
         this.waterMesh.visible = false;
         this.group.add(this.mesh, this.waterMesh);
     }

@@ -21,7 +21,7 @@ export class TerritoryStrokeLayer {
     constructor(sampleHeight: TerritoryStrokeHeightSampler) {
         this.sampleHeight = sampleHeight;
         this.line = new THREE.Line(new THREE.BufferGeometry(), this.material);
-        this.line.renderOrder = 3;
+        this.line.renderOrder = 5;
         this.line.visible = false;
     }
 
