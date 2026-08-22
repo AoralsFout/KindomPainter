@@ -42,9 +42,38 @@ export type TerritoryEnclosureResult =
         readonly reason: TerritoryEnclosureInvalidReason;
     };
 
+export type InternalTerritoryEnclosureInvalidReason =
+    | 'source-component-empty'
+    | 'source-component-contains-water'
+    | 'source-component-not-connected'
+    | 'barrier-empty'
+    | 'barrier-not-connected'
+    | 'stroke-leaves-source-component'
+    | 'no-enclosed-land'
+    | 'encloses-non-source-land';
+
+export type InternalTerritoryEnclosureResult =
+    | {
+        readonly status: 'valid';
+        readonly cells: Uint32Array;
+        readonly bits: Uint8Array;
+        readonly interiorLandCellCount: number;
+        readonly boundaryLandCellCount: number;
+    }
+    | {
+        readonly status: 'invalid';
+        readonly reason: InternalTerritoryEnclosureInvalidReason;
+    };
+
 const BITS_PER_BYTE = 8;
 
 function invalid(reason: TerritoryEnclosureInvalidReason): TerritoryEnclosureResult {
+    return Object.freeze({ status: 'invalid', reason });
+}
+
+function invalidInternal(
+    reason: InternalTerritoryEnclosureInvalidReason,
+): InternalTerritoryEnclosureResult {
     return Object.freeze({ status: 'invalid', reason });
 }
 
@@ -77,6 +106,23 @@ function validateCompatibleMasks(input: TerritoryEnclosureInput): void {
             || cellIndex < 0
             || cellIndex >= input.landMask.cellCount) {
             throw new RangeError(`补边闭合格网索引越界：${cellIndex}`);
+        }
+    }
+}
+
+function validateInternalMasks(
+    landMask: GridCellMask,
+    sourceComponent: GridCellMask,
+    barrier: GridCellMask,
+): void {
+    validateMask(landMask, '陆地掩码');
+    validateMask(sourceComponent, '无主源连通区域');
+    validateMask(barrier, '建国闭环屏障');
+    for (const mask of [sourceComponent, barrier]) {
+        if (mask.width !== landMask.width
+            || mask.height !== landMask.height
+            || mask.cellCount !== landMask.cellCount) {
+            throw new RangeError('内部圈选输入格网尺寸必须一致');
         }
     }
 }
@@ -229,6 +275,73 @@ export function findTerritoryEnclosure(
     }
 
     if (interiorLandCellCount === 0) return invalid('no-enclosed-land');
+    return Object.freeze({
+        status: 'valid',
+        cells: Uint32Array.from(cells),
+        bits,
+        interiorLandCellCount,
+        boundaryLandCellCount,
+    });
+}
+
+/**
+ * 在一个无主连通区域内部，用闭合屏障圈出新国家的首次领土。
+ *
+ * 屏障和全部候选陆地都必须属于同一无主区域；这使该操作可以在任意历史
+ * 时点使用，同时不会借“创建国家”覆盖既有国家。
+ */
+export function findInternalTerritoryEnclosure(input: {
+    readonly landMask: GridCellMask;
+    readonly sourceComponent: GridCellMask;
+    readonly closedBarrier: GridCellMask;
+}): InternalTerritoryEnclosureResult {
+    const { landMask, sourceComponent, closedBarrier } = input;
+    validateInternalMasks(landMask, sourceComponent, closedBarrier);
+
+    let firstSourceCell = -1;
+    let firstBarrierCell = -1;
+    for (let cellIndex = 0; cellIndex < landMask.cellCount; cellIndex++) {
+        const source = hasCell(sourceComponent, cellIndex);
+        const barrier = hasCell(closedBarrier, cellIndex);
+        if (source && firstSourceCell < 0) firstSourceCell = cellIndex;
+        if (barrier && firstBarrierCell < 0) firstBarrierCell = cellIndex;
+        if (source && !hasCell(landMask, cellIndex)) {
+            return invalidInternal('source-component-contains-water');
+        }
+        if (barrier && !source) {
+            return invalidInternal('stroke-leaves-source-component');
+        }
+    }
+    if (firstSourceCell < 0) return invalidInternal('source-component-empty');
+    if (!isSingleConnectedMask(sourceComponent, firstSourceCell)) {
+        return invalidInternal('source-component-not-connected');
+    }
+    if (firstBarrierCell < 0) return invalidInternal('barrier-empty');
+    if (!isSingleConnectedMask(closedBarrier, firstBarrierCell)) {
+        return invalidInternal('barrier-not-connected');
+    }
+
+    const exterior = markExteriorReachable(
+        landMask,
+        (cellIndex) => hasCell(closedBarrier, cellIndex),
+    );
+    const bits = new Uint8Array(Math.ceil(landMask.cellCount / BITS_PER_BYTE));
+    const cells: number[] = [];
+    let interiorLandCellCount = 0;
+    let boundaryLandCellCount = 0;
+
+    for (let cellIndex = 0; cellIndex < landMask.cellCount; cellIndex++) {
+        if (exterior[cellIndex] !== 0 || !hasCell(landMask, cellIndex)) continue;
+        if (!hasCell(sourceComponent, cellIndex)) {
+            return invalidInternal('encloses-non-source-land');
+        }
+        addBit(bits, cellIndex);
+        cells.push(cellIndex);
+        if (hasCell(closedBarrier, cellIndex)) boundaryLandCellCount++;
+        else interiorLandCellCount++;
+    }
+
+    if (interiorLandCellCount === 0) return invalidInternal('no-enclosed-land');
     return Object.freeze({
         status: 'valid',
         cells: Uint32Array.from(cells),
