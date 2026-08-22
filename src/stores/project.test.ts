@@ -168,6 +168,9 @@ describe('project store', () => {
         expect(store.currentEventId).toBe('event:b');
         vi.advanceTimersByTime(500);
         expect(store.isTimelinePlaying).toBe(false);
+        expect(store.currentEventId).toBeNull();
+        expect(store.currentDate).toEqual({ year: 20 });
+        expect(store.playTimeline()).toBe(false);
         expect(() => store.setPlaybackSpeed(3 as 1)).toThrow('播放速度');
     });
 });

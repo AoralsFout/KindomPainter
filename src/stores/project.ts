@@ -130,7 +130,13 @@ export const useProjectStore = defineStore('project', () => {
     function schedulePlayback(): void {
         clearPlaybackTimer();
         playbackTimer = setInterval(() => {
-            if (!stepTimeline(1)) pauseTimeline();
+            if (stepTimeline(1)) return;
+            const finalEvent = sortTimelineEvents(activeBranch.value?.events ?? []).at(-1);
+            if (finalEvent && currentEventId.value === finalEvent.id) {
+                // 最后事件已完整展示一个播放间隔；落到该年末，方便直接继续创作。
+                setCurrentDate(finalEvent.at);
+            }
+            pauseTimeline();
         }, 1000 / playbackSpeed.value);
     }
 
@@ -141,7 +147,7 @@ export const useProjectStore = defineStore('project', () => {
         const hasNext = currentEventId.value
             ? events.findIndex((event) => event.id === currentEventId.value) < events.length - 1
             : events.some((event) => event.at.year > currentDate.value.year);
-        if (!hasNext) setCurrentDate({ year: events[0]!.at.year - 1 });
+        if (!hasNext) return false;
         isTimelinePlaying.value = true;
         schedulePlayback();
         return true;

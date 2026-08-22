@@ -8,8 +8,10 @@ import CountryCreationDialog from '@/components/home/CountryCreationDialog.vue';
 import TerritoryOverlayDialog from '@/components/home/TerritoryOverlayDialog.vue';
 import TimelineBar from '@/components/home/TimelineBar.vue';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
+import { useTimelineKeyboard } from '@/composables/useTimelineKeyboard';
 
 useTerritoryDerivedStore().start();
+useTimelineKeyboard();
 </script>
 
 <template>
