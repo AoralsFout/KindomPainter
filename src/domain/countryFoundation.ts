@@ -10,7 +10,7 @@ import type {
     WorldDate,
     WorldProject,
 } from './model';
-import { isValidWorldDate, sortTimelineEvents } from './timeline';
+import { isValidWorldDate, nextTimelineEventOrder, sortTimelineEvents } from './timeline';
 import { decodeTerritoryCellSet } from '@/territory/cellSet';
 
 export interface AppendCountryFoundationInput {
@@ -27,17 +27,6 @@ export interface AppendCountryFoundationInput {
 export interface CountryFoundationCommit {
     readonly project: WorldProject;
     readonly event: TimelineEvent;
-}
-
-function nextEventOrder(events: readonly TimelineEvent[], at: WorldDate): number {
-    let maximum = -1;
-    for (const event of events) {
-        if (event.at.year === at.year) maximum = Math.max(maximum, event.order);
-    }
-    if (maximum === Number.MAX_SAFE_INTEGER) {
-        throw new RangeError(`年份 ${at.year} 的事件顺序已耗尽`);
-    }
-    return maximum + 1;
 }
 
 /** 构造已验证的新项目，不原地修改输入；调用方只需在成功后一次替换。 */
@@ -72,7 +61,7 @@ export function appendCountryFoundation(
     const event: TimelineEvent = {
         id: eventId,
         at: { ...input.at },
-        order: nextEventOrder(branch.events, input.at),
+        order: nextTimelineEventOrder(branch.events, input.at),
         title: `${input.country.name}建立`,
         tags: ['建国'],
         relatedCountryIds: [input.country.id],

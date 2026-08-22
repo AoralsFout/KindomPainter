@@ -2,14 +2,22 @@ import { shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { normalizeTerritoryPreviewColor } from '@/territory/preview';
 import type { NewCountryCandidateResult } from '@/territory/newCountryCandidate';
+import type { TerritoryOverlayCandidateResult } from '@/territory/overlayCandidate';
 
 export type ValidNewCountryCandidate = Extract<
     NewCountryCandidateResult,
     { readonly status: 'valid' }
 >;
 
+export type ValidTerritoryOverlayCandidate = Extract<
+    TerritoryOverlayCandidateResult,
+    { readonly status: 'valid' }
+>;
+
+export type TerritoryPreviewCandidate = ValidNewCountryCandidate | ValidTerritoryOverlayCandidate;
+
 export interface ActiveTerritoryPreview {
-    readonly candidate: ValidNewCountryCandidate;
+    readonly candidate: TerritoryPreviewCandidate;
     readonly targetColor: string;
     readonly sourceTerrainKey: string;
 }
@@ -21,7 +29,7 @@ export const useTerritoryPreviewStore = defineStore('territory-preview', () => {
     const activePreview = shallowRef<ActiveTerritoryPreview | null>(null);
 
     function showCandidatePreview(
-        candidate: ValidNewCountryCandidate,
+        candidate: TerritoryPreviewCandidate,
         targetColor: string,
         sourceTerrainKey: string,
     ): void {

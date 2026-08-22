@@ -4,18 +4,29 @@ import { TOOL_LIST, type ToolId } from '@/types/editor';
 import { useEditorStore } from '@/stores/editor';
 import { useCountryCreationStore } from '@/stores/countryCreation';
 import ToolIcon from './ToolIcon.vue';
+import { useCountrySelectionStore } from '@/stores/countrySelection';
+import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
 
 const store = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
+const countrySelectionStore = useCountrySelectionStore();
+const overlayStore = useTerritoryOverlayStore();
 const { activeTool } = storeToRefs(store);
 
 function selectTool(tool: ToolId): void {
     if (tool === 'country') {
         store.selectTool(tool);
-        countryCreationStore.beginNaming();
+        if (countrySelectionStore.selectedCountryId) {
+            countryCreationStore.cancelCreation();
+            overlayStore.beginOverlay(countrySelectionStore.selectedCountryId);
+        } else {
+            overlayStore.cancelOverlay();
+            countryCreationStore.beginNaming();
+        }
         return;
     }
     countryCreationStore.cancelCreation();
+    overlayStore.cancelOverlay();
     store.selectTool(tool);
 }
 </script>

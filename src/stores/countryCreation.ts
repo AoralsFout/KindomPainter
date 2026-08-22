@@ -207,7 +207,9 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
         if (preview.sourceTerrainKey !== territoryTerrainConfigKey(projectStore.project.terrain)) {
             return invalid('地形已变化，请重新圈选');
         }
-        const candidateIssue = candidateConsistencyIssue(preview.candidate);
+        // 建国与普通覆盖共用唯一地图预览层；本 store 的 preview 阶段只会写入建国候选。
+        const previewCandidate = preview.candidate as ValidNewCountryCandidate;
+        const candidateIssue = candidateConsistencyIssue(previewCandidate);
         if (candidateIssue) return invalid(candidateIssue);
 
         let ownership;
@@ -220,7 +222,7 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
         } catch {
             return invalid('当前领土状态无法读取，请重新载入项目');
         }
-        for (const cellIndex of preview.candidate.cells) {
+        for (const cellIndex of previewCandidate.cells) {
             if (ownership.ownerIndexByCell[cellIndex] !== UNCLAIMED_OWNER_INDEX) {
                 return invalid('候选区域已被其他事件占用，请重新圈选');
             }
@@ -230,9 +232,9 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
         try {
             event = projectStore.commitCountryFoundation({
                 country,
-                sourceComponentId: preview.candidate.sourceComponentId,
-                stroke: preview.candidate.stroke,
-                affectedCells: preview.candidate.affectedCells,
+                sourceComponentId: previewCandidate.sourceComponentId,
+                stroke: previewCandidate.stroke,
+                affectedCells: previewCandidate.affectedCells,
             });
         } catch {
             return invalid('建国事件未能保存，请检查项目后重试');

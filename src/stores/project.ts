@@ -11,6 +11,10 @@ import {
 } from '@/domain/countryFoundation';
 import { updateCountryDetails, type UpdateCountryDetailsInput } from '@/domain/countryDetails';
 import { setCountryArchived } from '@/domain/countryArchive';
+import {
+    appendTerritoryOverlay,
+    type AppendTerritoryOverlayInput,
+} from '@/domain/territoryOverlayEvent';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -91,6 +95,19 @@ export const useProjectStore = defineStore('project', () => {
         project.value = setCountryArchived(project.value, countryId, archived);
     }
 
+    function commitTerritoryOverlay(
+        input: Omit<AppendTerritoryOverlayInput, 'project' | 'branchId' | 'at'>,
+    ): TimelineEvent {
+        const commit = appendTerritoryOverlay({
+            ...input,
+            project: project.value,
+            branchId: activeBranchId.value,
+            at: currentDate.value,
+        });
+        project.value = commit.project;
+        return commit.event;
+    }
+
     return {
         project,
         activeBranchId,
@@ -105,5 +122,6 @@ export const useProjectStore = defineStore('project', () => {
         commitCountryFoundation,
         replaceCountryDetails,
         setCountryArchiveStatus,
+        commitTerritoryOverlay,
     };
 });

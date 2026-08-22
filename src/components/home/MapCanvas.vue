@@ -5,14 +5,14 @@
             class="map-canvas"
             :class="{
                 'is-pan-tool': store.activeTool === 'cursor',
-                'is-country-drawing': countryCreationStore.phase === 'drawing',
+                'is-country-drawing': countryCreationStore.phase === 'drawing' || overlayStore.phase === 'drawing',
             }"
             @contextmenu.prevent
-            @pointerdown="drawing.handlePointerDown"
-            @pointermove="drawing.handlePointerMove"
-            @pointerup="drawing.handlePointerUp"
-            @pointercancel="drawing.handlePointerCancel"
-            @lostpointercapture="drawing.handlePointerCancel"
+            @pointerdown="handlePointerDown"
+            @pointermove="handlePointerMove"
+            @pointerup="handlePointerUp"
+            @pointercancel="handlePointerCancel"
+            @lostpointercapture="handlePointerCancel"
         ></canvas>
         <output v-if="terrainPickDebugAvailable && terrainPickDebugEnabled" class="terrain-pick-debug">
             <strong>拾取调试</strong>
@@ -32,11 +32,14 @@ import { useMapScene } from '@/composables/useMapScene';
 import { useEditorStore } from '@/stores/editor';
 import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useNewCountryDrawing } from '@/composables/useNewCountryDrawing';
+import { useTerritoryOverlayDrawing } from '@/composables/useTerritoryOverlayDrawing';
+import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
 
 const containerRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const store = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
+const overlayStore = useTerritoryOverlayStore();
 
 // 三维地图场景:地形、光照、海面、天空与摄像机交互
 const {
@@ -47,6 +50,12 @@ const {
     setTerritoryStroke,
 } = useMapScene(containerRef, canvasRef);
 const drawing = useNewCountryDrawing(canvasRef, pickTerrain, setTerritoryStroke);
+const overlayDrawing = useTerritoryOverlayDrawing(canvasRef, pickTerrain, setTerritoryStroke);
+
+function handlePointerDown(event: PointerEvent): void { drawing.handlePointerDown(event); overlayDrawing.handlePointerDown(event); }
+function handlePointerMove(event: PointerEvent): void { drawing.handlePointerMove(event); overlayDrawing.handlePointerMove(event); }
+function handlePointerUp(event: PointerEvent): void { drawing.handlePointerUp(event); overlayDrawing.handlePointerUp(event); }
+function handlePointerCancel(event: PointerEvent): void { drawing.handlePointerCancel(event); overlayDrawing.handlePointerCancel(event); }
 </script>
 
 <style scoped>

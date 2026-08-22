@@ -5,20 +5,31 @@ import { useEditorStore } from '@/stores/editor';
 import { useProjectStore } from '@/stores/project';
 import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useCountrySelectionStore } from '@/stores/countrySelection';
+import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
+import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 
 const editorStore = useEditorStore();
 const projectStore = useProjectStore();
 const countryCreationStore = useCountryCreationStore();
 const countrySelectionStore = useCountrySelectionStore();
+const overlayStore = useTerritoryOverlayStore();
 const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
 const { selectedCountryId } = storeToRefs(countrySelectionStore);
 const activeCountries = computed(() => project.value.countries.filter((country) => !country.archived));
 const archivedCountries = computed(() => project.value.countries.filter((country) => country.archived));
 
 function beginCountryCreation(): void {
+    overlayStore.cancelOverlay();
     countrySelectionStore.clearSelection();
     editorStore.selectTool('country');
     countryCreationStore.beginNaming();
+}
+
+function beginUnclaimedOverlay(): void {
+    countryCreationStore.cancelCreation();
+    countrySelectionStore.clearSelection();
+    editorStore.selectTool('country');
+    overlayStore.beginOverlay(UNCLAIMED_COUNTRY_ID);
 }
 
 function selectCountry(countryId: string): void {
@@ -75,6 +86,16 @@ function selectCountry(countryId: string): void {
                 </button>
             </div>
             <template v-else>
+                <button
+                    type="button"
+                    class="tree-item unclaimed-item"
+                    :disabled="countryCreationStore.isActive || overlayStore.phase !== 'idle'"
+                    @click="beginUnclaimedOverlay"
+                >
+                    <span class="country-dot unclaimed-dot"></span>
+                    <span>无主之地</span>
+                    <small>圈选放弃</small>
+                </button>
                 <p v-if="activeCountries.length === 0" class="archived-only-tip">
                     没有活跃国家；可从归档区恢复
                 </p>
@@ -252,6 +273,10 @@ function selectCountry(countryId: string): void {
 
 .archived-item {
     opacity: 0.72;
+}
+
+.unclaimed-dot {
+    background: repeating-linear-gradient(135deg, #9ca3af 0 2px, #e5e7eb 2px 4px);
 }
 
 .archived-item.active {

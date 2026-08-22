@@ -32,3 +32,17 @@ export function compareTimelineEvents(left: TimelineEvent, right: TimelineEvent)
 export function sortTimelineEvents(events: readonly TimelineEvent[]): TimelineEvent[] {
     return [...events].sort(compareTimelineEvents);
 }
+
+export function nextTimelineEventOrder(
+    events: readonly TimelineEvent[],
+    at: WorldDate,
+): number {
+    let maximum = -1;
+    for (const event of events) {
+        if (event.at.year === at.year) maximum = Math.max(maximum, event.order);
+    }
+    if (maximum === Number.MAX_SAFE_INTEGER) {
+        throw new RangeError(`年份 ${at.year} 的事件顺序已耗尽`);
+    }
+    return maximum + 1;
+}
