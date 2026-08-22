@@ -10,6 +10,7 @@ export interface CountryLabelLayerInput {
 }
 
 type HeightSampler = (u: number, v: number) => number;
+const COUNTRY_LABEL_WORLD_HEIGHT = 0.5;
 
 export class CountryLabelLayer {
     readonly group = new THREE.Group();
@@ -80,7 +81,11 @@ export class CountryLabelLayer {
             const sprite = new THREE.Sprite(material);
             const world = uvToWorldPoint(placement.point);
             sprite.position.set(world.x, Math.max(0, this.sampleHeight(placement.point.u, placement.point.v)) + 0.22, world.z);
-            sprite.scale.set(1.15 * canvas.width / canvas.height, 1.15, 1);
+            sprite.scale.set(
+                COUNTRY_LABEL_WORLD_HEIGHT * canvas.width / canvas.height,
+                COUNTRY_LABEL_WORLD_HEIGHT,
+                1,
+            );
             sprite.renderOrder = 8;
             sprite.userData.countryId = placement.countryId;
             this.group.add(sprite);
