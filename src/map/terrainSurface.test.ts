@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultTerrainConfig } from '@/domain/terrain';
 import { terrainMeshResolution } from '@/terrain/quality';
-import { createTerrainGeometry, createTerrainSampler } from './terrainSurface';
+import { createTerrainSampler } from '@/terrain/sampler';
+import { createTerrainGeometry } from './terrainSurface';
 
 const POINTS = [
     [0.2, 0.3],

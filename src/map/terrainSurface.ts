@@ -1,13 +1,8 @@
-import type { NoiseFunction2D } from 'simplex-noise';
 import * as THREE from 'three';
-import {
-    terrainGenerationConfigOf,
-    type TerrainConfig,
-} from '@/domain/terrain';
+import type { TerrainConfig } from '@/domain/terrain';
 import { elevationToRgb } from '@/terrain/color';
-import { terrainHeightAt } from '@/terrain/generator';
-import { createSeededNoise } from '@/terrain/noise';
 import type { TerrainMeshResolution } from '@/terrain/quality';
+import { createTerrainSampler } from '@/terrain/sampler';
 import {
     INITIAL_TERRAIN_RESOLUTION,
     MAP_HEIGHT,
@@ -56,12 +51,6 @@ export function createTerrainGeometry(
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
     return geometry;
-}
-
-export function createTerrainSampler(config: TerrainConfig): (u: number, v: number) => number {
-    const noise: NoiseFunction2D = createSeededNoise(config.seed);
-    const generationConfig = terrainGenerationConfigOf(config);
-    return (u, v) => terrainHeightAt(u, v, noise, generationConfig);
 }
 
 export function createTerrainWorldHeightSampler(config: TerrainConfig): (u: number, v: number) => number {

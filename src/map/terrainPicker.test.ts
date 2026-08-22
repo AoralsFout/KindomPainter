@@ -6,7 +6,8 @@ import {
     MAP_WIDTH,
     TERRAIN_HEIGHT_SCALE,
 } from './constants';
-import { createTerrainSampler, createTerrainWorldHeightSampler } from './terrainSurface';
+import { createTerrainSampler } from '@/terrain/sampler';
+import { createTerrainWorldHeightSampler } from './terrainSurface';
 import {
     clientToNdc,
     clampUvToMap,
