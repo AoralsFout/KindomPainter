@@ -60,7 +60,10 @@ export class TerritoryStrokeLayer {
         this.points.forEach((point, index) => {
             const world = uvToWorldPoint(point);
             positions[index * 3] = world.x;
-            positions[index * 3 + 1] = this.sampleHeight(point.u, point.v) + 0.012;
+            positions[index * 3 + 1] = Math.max(
+                0,
+                this.sampleHeight(point.u, point.v),
+            ) + 0.012;
             positions[index * 3 + 2] = world.z;
         });
         const next = new THREE.BufferGeometry();

@@ -19,9 +19,7 @@ const {
 } = storeToRefs(
     creationStore,
 );
-const previewCellCount = computed(() => (
-    territoryPreviewStore.activePreview?.candidate.cells.length ?? 0
-));
+const previewCandidate = computed(() => territoryPreviewStore.activePreview?.candidate ?? null);
 const nameInputRef = ref<HTMLInputElement | null>(null);
 
 watch(phase, async (nextPhase) => {
@@ -95,7 +93,7 @@ function retryDrawing(): void {
                         :class="{ error: validationMessage }"
                         aria-live="polite"
                     >
-                        {{ validationMessage ?? '名称确认后，在无主之地内部圈出闭合区域。' }}
+                        {{ validationMessage ?? '名称确认后，在无主之地内部圈出闭合区域；轨迹可以经过水域。' }}
                     </p>
 
                     <div class="color-row">
@@ -131,12 +129,15 @@ function retryDrawing(): void {
                     {{ drawingError }}；可直接重新画线
                 </span>
                 <span v-else-if="phase === 'preview'">
-                    “{{ pendingCountry?.name }}”候选包含 {{ previewCellCount.toLocaleString() }} 个领土单元
+                    “{{ pendingCountry?.name }}”候选共
+                    {{ previewCandidate?.cells.length.toLocaleString() }} 个领土单元
+                    （陆地 {{ previewCandidate?.landCellCount.toLocaleString() }}，水域
+                    {{ previewCandidate?.waterCellCount.toLocaleString() }}）
                 </span>
                 <span v-else-if="capturedPointCount > 1">
                     正在记录轨迹（{{ capturedPointCount }} 个采样点）
                 </span>
-                <span v-else>请在同一片无主之地内部画出闭合区域</span>
+                <span v-else>请在同一片无主之地内部画出闭环；可经过水域，但区域必须包含陆地</span>
             </div>
             <div class="drawing-actions">
                 <button v-if="phase === 'preview'" class="ghost-btn" type="button" @click="retryDrawing">

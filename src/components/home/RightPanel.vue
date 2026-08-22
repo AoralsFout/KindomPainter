@@ -199,8 +199,8 @@ function retainHistoryAndApply(): void {
                         class="rule-card"
                     >
                         <strong>新国家闭合圈选</strong>
-                        <p>在同一片无主之地内部画出闭环；首尾接近时会自动闭合。</p>
-                        <p>轨迹不能跨越水域或已有国家；完成后会先显示预览，不会立即写入历史。</p>
+                        <p>在同一片无主陆地或水域内部画出闭环；首尾接近时会自动闭合。</p>
+                        <p>轨迹可以经过无主水域，但不能穿过已有国家；建国区域至少需要一格陆地。完成后会先显示预览，不会立即写入历史。</p>
                     </div>
                     <div v-else class="rule-card">
                         <strong>连通区域覆盖</strong>
