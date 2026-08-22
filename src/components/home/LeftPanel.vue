@@ -3,15 +3,25 @@ import { storeToRefs } from 'pinia';
 import { useEditorStore } from '@/stores/editor';
 import { useProjectStore } from '@/stores/project';
 import { useCountryCreationStore } from '@/stores/countryCreation';
+import { useCountrySelectionStore } from '@/stores/countrySelection';
 
 const editorStore = useEditorStore();
 const projectStore = useProjectStore();
 const countryCreationStore = useCountryCreationStore();
+const countrySelectionStore = useCountrySelectionStore();
 const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
+const { selectedCountryId } = storeToRefs(countrySelectionStore);
 
 function beginCountryCreation(): void {
+    countrySelectionStore.clearSelection();
     editorStore.selectTool('country');
     countryCreationStore.beginNaming();
+}
+
+function selectCountry(countryId: string): void {
+    countrySelectionStore.selectCountry(countryId);
+    editorStore.selectTool('cursor');
+    editorStore.openRightPanelTab('inspector');
 }
 </script>
 
@@ -62,7 +72,16 @@ function beginCountryCreation(): void {
                 </button>
             </div>
             <template v-else>
-                <button v-for="country in project.countries" :key="country.id" type="button" class="tree-item">
+                <button
+                    v-for="country in project.countries"
+                    :key="country.id"
+                    type="button"
+                    class="tree-item"
+                    :class="{ active: country.id === selectedCountryId }"
+                    :disabled="countryCreationStore.isActive"
+                    :aria-pressed="country.id === selectedCountryId"
+                    @click="selectCountry(country.id)"
+                >
                     <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
                     <span>{{ country.name }}</span>
                 </button>
@@ -155,6 +174,11 @@ function beginCountryCreation(): void {
 .tree-item.active {
     background: rgba(63, 111, 216, 0.09);
     border-color: rgba(63, 111, 216, 0.2);
+}
+
+.tree-item:disabled {
+    opacity: 0.55;
+    cursor: default;
 }
 
 .tree-item small {

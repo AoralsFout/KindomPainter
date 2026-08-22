@@ -9,6 +9,7 @@ import {
     appendCountryFoundation,
     type AppendCountryFoundationInput,
 } from '@/domain/countryFoundation';
+import { updateCountryDetails, type UpdateCountryDetailsInput } from '@/domain/countryDetails';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -81,6 +82,10 @@ export const useProjectStore = defineStore('project', () => {
         return commit.event;
     }
 
+    function replaceCountryDetails(countryId: EntityId, input: UpdateCountryDetailsInput): void {
+        project.value = updateCountryDetails(project.value, countryId, input);
+    }
+
     return {
         project,
         activeBranchId,
@@ -93,5 +98,6 @@ export const useProjectStore = defineStore('project', () => {
         selectBranch,
         setCurrentDate,
         commitCountryFoundation,
+        replaceCountryDetails,
     };
 });

@@ -86,4 +86,21 @@ describe('project store', () => {
         })).toThrow('无法应用无效地形配置');
         expect(store.project.terrain).toEqual(originalTerrain);
     });
+
+    it('updates validated country catalog details without changing editing context', () => {
+        const store = useProjectStore();
+        store.replaceProject(makeEmptyProjectFixture({
+            countries: [{ id: 'country:a', name: '甲国', color: '#0072B2' }],
+        }));
+        store.setCurrentDate({ year: 240 });
+
+        store.replaceCountryDetails('country:a', { name: '新甲国', notes: '山海之间' });
+
+        expect(store.project.countries[0]).toMatchObject({
+            name: '新甲国',
+            notes: '山海之间',
+        });
+        expect(store.currentDate).toEqual({ year: 240 });
+        expect(store.activeBranchId).toBe('branch:root');
+    });
 });

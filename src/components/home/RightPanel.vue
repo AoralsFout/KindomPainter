@@ -10,19 +10,80 @@ import {
 import { useEditorStore } from '@/stores/editor';
 import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useTerrainSettingsStore } from '@/stores/terrainSettings';
+import { useProjectStore } from '@/stores/project';
+import { useCountrySelectionStore } from '@/stores/countrySelection';
+import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 import type { TerrainMeshQuality } from '@/terrain/quality';
+import {
+    findCountryFoundationDate,
+    summarizeCountryTerritories,
+} from '@/territory/countrySummary';
 
 const editorStore = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
 const terrainSettings = useTerrainSettingsStore();
+const projectStore = useProjectStore();
+const countrySelectionStore = useCountrySelectionStore();
+const territoryDerivedStore = useTerritoryDerivedStore();
 const { activeTool, rightPanelTab, terrainMeshQuality } = storeToRefs(editorStore);
 const { phase: countryCreationPhase, pendingCountry } = storeToRefs(countryCreationStore);
+const { selectedCountry } = storeToRefs(countrySelectionStore);
+const { project, activeBranch, currentDate } = storeToRefs(projectStore);
+const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
+    territoryDerivedStore,
+);
 const activeToolDef = computed(() => TOOL_LIST.find((tool) => tool.id === activeTool.value)!);
 const seedInput = ref(terrainSettings.effectiveTerrain.seed);
 const statusMessage = ref('');
 const errorMessage = ref('');
 const needsHistoryDecision = ref(false);
+const countryNameDraft = ref('');
+const countryNotesDraft = ref('');
+const countryDetailsError = ref('');
+const countryDetailsStatus = ref('');
 const TERRAIN_PICK_DEBUG_AVAILABLE = import.meta.env.DEV;
+
+const countryInspectorVisible = computed(() => (
+    selectedCountry.value !== null
+    && activeTool.value === 'cursor'
+    && countryCreationPhase.value === 'idle'
+));
+const foundationDate = computed(() => {
+    const country = selectedCountry.value;
+    const branch = activeBranch.value;
+    return country && branch
+        ? findCountryFoundationDate(country.id, branch.events)
+        : null;
+});
+const countryTerritorySummaries = computed(() => {
+    const derivedData = territoryDerivedData.value;
+    const branch = activeBranch.value;
+    if (territoryDerivedStatus.value !== 'ready' || !derivedData || !branch) return null;
+    return summarizeCountryTerritories(
+        project.value.countries,
+        branch.events,
+        currentDate.value,
+        derivedData.landMask.bits,
+    );
+});
+const selectedCountrySummary = computed(() => (
+    countryTerritorySummaries.value?.find(
+        (summary) => summary.countryId === selectedCountry.value?.id,
+    ) ?? null
+));
+const countryDetailsDirty = computed(() => {
+    const country = selectedCountry.value;
+    return country !== null && (
+        countryNameDraft.value !== country.name
+        || countryNotesDraft.value !== (country.notes ?? '')
+    );
+});
+const countryStatusLabel = computed(() => {
+    if (territoryDerivedStatus.value !== 'ready') return '面积计算中';
+    if (foundationDate.value && foundationDate.value.year > currentDate.value.year) return '尚未建立';
+    if ((selectedCountrySummary.value?.totalCellCount ?? 0) > 0) return '拥有领土';
+    return '当前无领土';
+});
 
 const TABS: { id: RightPanelTab; label: string }[] = [
     { id: 'inspector', label: '检查器' },
@@ -45,6 +106,34 @@ const QUALITY_OPTIONS: { value: TerrainMeshQuality; label: string; detail: strin
     { value: 'high', label: '高', detail: '960×672' },
     { value: 'veryhigh', label: '超高', detail: '1280×896' },
 ];
+
+watch(selectedCountry, (country) => {
+    countryNameDraft.value = country?.name ?? '';
+    countryNotesDraft.value = country?.notes ?? '';
+    countryDetailsError.value = '';
+    countryDetailsStatus.value = '';
+}, { immediate: true, flush: 'sync' });
+
+function saveCountryDetails(): void {
+    const country = selectedCountry.value;
+    if (!country) return;
+    try {
+        projectStore.replaceCountryDetails(country.id, {
+            name: countryNameDraft.value,
+            notes: countryNotesDraft.value,
+        });
+        countryDetailsError.value = '';
+        countryDetailsStatus.value = '国家资料已保存';
+    } catch (error) {
+        countryDetailsStatus.value = '';
+        countryDetailsError.value = error instanceof Error ? error.message : '国家资料无法保存';
+    }
+}
+
+function clearCountryDetailsFeedback(): void {
+    countryDetailsError.value = '';
+    countryDetailsStatus.value = '';
+}
 
 function ensurePreview(): void {
     if (!terrainSettings.isPreviewing) terrainSettings.beginPreview();
@@ -171,13 +260,92 @@ function retainHistoryAndApply(): void {
 
         <template v-if="rightPanelTab === 'inspector'">
             <header class="panel-header">
-                <h2>工具设置</h2>
-                <span class="tool-name">{{ activeToolDef.label }}</span>
+                <h2>{{ countryInspectorVisible ? '国家检查器' : '工具设置' }}</h2>
+                <span
+                    v-if="countryInspectorVisible"
+                    class="country-inspector-color"
+                    :style="{ backgroundColor: selectedCountry?.color }"
+                    aria-hidden="true"
+                ></span>
+                <span v-else class="tool-name">{{ activeToolDef.label }}</span>
             </header>
 
-            <div v-if="activeTool === 'cursor'" class="empty-tip">
+            <section v-if="countryInspectorVisible && selectedCountry" class="country-inspector">
+                <div class="country-identity">
+                    <span
+                        class="country-color-swatch"
+                        :style="{ backgroundColor: selectedCountry.color }"
+                        aria-hidden="true"
+                    ></span>
+                    <div>
+                        <strong>{{ selectedCountry.name }}</strong>
+                        <small>{{ countryStatusLabel }} · {{ currentDate.year }} 年</small>
+                    </div>
+                </div>
+
+                <div class="country-meta-grid">
+                    <div class="country-meta-card">
+                        <span>建立时间</span>
+                        <strong>{{ foundationDate ? `${foundationDate.year} 年` : '未找到建国事件' }}</strong>
+                    </div>
+                    <div class="country-meta-card">
+                        <span>当前总面积</span>
+                        <strong v-if="selectedCountrySummary">
+                            {{ selectedCountrySummary.totalCellCount.toLocaleString() }} 格
+                        </strong>
+                        <strong v-else>计算中</strong>
+                    </div>
+                </div>
+
+                <section class="territory-breakdown">
+                    <div>
+                        <span>陆地</span>
+                        <strong>{{ selectedCountrySummary?.landCellCount.toLocaleString() ?? '—' }} 格</strong>
+                    </div>
+                    <div>
+                        <span>水域</span>
+                        <strong>{{ selectedCountrySummary?.waterCellCount.toLocaleString() ?? '—' }} 格</strong>
+                    </div>
+                    <p>面积按当前世界线与年份的固定领土格网统计。</p>
+                </section>
+
+                <form class="country-details-form" @submit.prevent="saveCountryDetails">
+                    <label class="stacked-field">
+                        <span>国家名称</span>
+                        <input
+                            v-model="countryNameDraft"
+                            type="text"
+                            maxlength="40"
+                            autocomplete="off"
+                            aria-label="国家名称"
+                            @input="clearCountryDetailsFeedback"
+                        />
+                    </label>
+                    <label class="stacked-field">
+                        <span>备注</span>
+                        <textarea
+                            v-model="countryNotesDraft"
+                            rows="5"
+                            placeholder="记录文化、政体或创作灵感"
+                            aria-label="国家备注"
+                            @input="clearCountryDetailsFeedback"
+                        ></textarea>
+                    </label>
+                    <p v-if="countryDetailsError" class="message error" role="alert">
+                        {{ countryDetailsError }}
+                    </p>
+                    <p v-if="countryDetailsStatus" class="message success" role="status">
+                        {{ countryDetailsStatus }}
+                    </p>
+                    <button class="primary-btn" type="submit" :disabled="!countryDetailsDirty">
+                        保存国家资料
+                    </button>
+                </form>
+            </section>
+
+            <div v-else-if="activeTool === 'cursor'" class="empty-tip">
                 <p class="tip-main">{{ activeToolDef.hint }}</p>
-                <p class="tip-sub">浏览模式不会修改世界</p>
+                <p class="tip-sub">从左侧国家列表选择国家可查看资料</p>
             </div>
 
             <template v-else>
@@ -406,6 +574,128 @@ function retainHistoryAndApply(): void {
     background: rgba(63, 111, 216, 0.1);
     padding: 0.15vw 0.5vw;
     border-radius: 0.3vw;
+}
+
+.country-inspector-color,
+.country-color-swatch {
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 18%);
+}
+
+.country-inspector-color {
+    width: 0.8vw;
+    height: 0.8vw;
+}
+
+.country-inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75vw;
+}
+
+.country-identity {
+    display: flex;
+    gap: 0.65vw;
+    align-items: center;
+}
+
+.country-color-swatch {
+    width: 1.7vw;
+    height: 1.7vw;
+    flex: none;
+}
+
+.country-identity div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.12vw;
+}
+
+.country-identity strong {
+    overflow: hidden;
+    color: #1f2937;
+    font-size: 0.9vw;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.country-identity small {
+    color: #6b7280;
+    font-size: 0.64vw;
+}
+
+.country-meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45vw;
+}
+
+.country-meta-card,
+.territory-breakdown {
+    border: 1px solid rgb(0 0 0 / 8%);
+    border-radius: 0.5vw;
+    background: rgb(255 255 255 / 72%);
+}
+
+.country-meta-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22vw;
+    padding: 0.55vw;
+}
+
+.country-meta-card span,
+.territory-breakdown span {
+    color: #7b8492;
+    font-size: 0.62vw;
+}
+
+.country-meta-card strong,
+.territory-breakdown strong {
+    color: #27364a;
+    font-size: 0.76vw;
+}
+
+.territory-breakdown {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45vw;
+    padding: 0.6vw;
+}
+
+.territory-breakdown div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.16vw;
+}
+
+.territory-breakdown p {
+    grid-column: 1 / -1;
+    margin: 0.15vw 0 0;
+    color: #7b8492;
+    font-size: 0.6vw;
+    line-height: 1.45;
+}
+
+.country-details-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65vw;
+}
+
+.country-details-form textarea {
+    width: 100%;
+    resize: vertical;
+    box-sizing: border-box;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.4vw;
+    padding: 0.5vw;
+    color: #1f2937;
+    background: #ffffff;
+    font: inherit;
+    font-size: 0.7vw;
+    line-height: 1.5;
 }
 
 .preview-label {

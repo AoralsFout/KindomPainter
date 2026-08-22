@@ -4,10 +4,12 @@ import { storeToRefs } from 'pinia';
 import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useEditorStore } from '@/stores/editor';
 import { useTerritoryPreviewStore } from '@/stores/territoryPreview';
+import { useCountrySelectionStore } from '@/stores/countrySelection';
 
 const creationStore = useCountryCreationStore();
 const editorStore = useEditorStore();
 const territoryPreviewStore = useTerritoryPreviewStore();
+const countrySelectionStore = useCountrySelectionStore();
 const {
     phase,
     draftName,
@@ -49,7 +51,11 @@ function retryDrawing(): void {
 
 function commitFoundation(): void {
     const result = creationStore.commitFoundation();
-    if (result.status === 'committed') editorStore.selectTool('cursor');
+    if (result.status === 'committed') {
+        countrySelectionStore.selectCountry(result.country.id);
+        editorStore.selectTool('cursor');
+        editorStore.openRightPanelTab('inspector');
+    }
 }
 </script>
 
