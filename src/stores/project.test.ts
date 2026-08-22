@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import type { WorldBranch } from '@/domain/model';
 import { makeEmptyProjectFixture } from '@/domain/testing/projectFixtures';
@@ -8,6 +8,7 @@ describe('project store', () => {
     beforeEach(() => {
         setActivePinia(createPinia());
     });
+    afterEach(() => vi.useRealTimers());
 
     it('starts from a serializable empty project and its root branch', () => {
         const store = useProjectStore();
@@ -145,5 +146,28 @@ describe('project store', () => {
         expect(store.currentEventId).toBeNull();
         expect(store.stepTimeline(-1)?.id).toBe('event:second');
         expect(() => store.jumpToEvent('event:missing')).toThrow('不存在');
+    });
+
+    it('plays, pauses, resumes and changes speed without skipping event state', () => {
+        vi.useFakeTimers();
+        const store = useProjectStore();
+        const makeEvent = (id: string, year: number, order: number) => ({ id, at: { year }, order, title: id, tags: [], relatedCountryIds: [], changes: [] });
+        store.replaceProject(makeEmptyProjectFixture({ branches: [{ id: 'branch:root', name: '主世界线', events: [makeEvent('event:a', 10, 0), makeEvent('event:b', 20, 0)] }] }));
+        store.setCurrentDate({ year: 9 });
+
+        expect(store.playTimeline()).toBe(true);
+        vi.advanceTimersByTime(1000);
+        expect(store.currentEventId).toBe('event:a');
+        store.pauseTimeline();
+        vi.advanceTimersByTime(5000);
+        expect(store.currentEventId).toBe('event:a');
+
+        store.setPlaybackSpeed(2);
+        store.playTimeline();
+        vi.advanceTimersByTime(500);
+        expect(store.currentEventId).toBe('event:b');
+        vi.advanceTimersByTime(500);
+        expect(store.isTimelinePlaying).toBe(false);
+        expect(() => store.setPlaybackSpeed(3 as 1)).toThrow('播放速度');
     });
 });

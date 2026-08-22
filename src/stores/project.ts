@@ -23,6 +23,9 @@ export const useProjectStore = defineStore('project', () => {
     const currentDate = ref<WorldDate>({ year: 0 });
     /** null 表示当前年份末；非空表示精确停在同年某事件之后。 */
     const currentEventId = ref<EntityId | null>(null);
+    const isTimelinePlaying = ref(false);
+    const playbackSpeed = ref<0.5 | 1 | 2 | 4>(1);
+    let playbackTimer: ReturnType<typeof setInterval> | null = null;
 
     const rootBranch = computed(() => (
         project.value.branches.find((branch) => branch.id === project.value.rootBranchId)
@@ -34,6 +37,7 @@ export const useProjectStore = defineStore('project', () => {
     ));
 
     function replaceProject(nextProject: WorldProject): void {
+        pauseTimeline();
         const result = validateWorldProject(nextProject);
         if (!result.valid) {
             throw new WorldProjectCodecError(
@@ -69,6 +73,7 @@ export const useProjectStore = defineStore('project', () => {
     function selectBranch(branchId: EntityId): void {
         const branchExists = project.value.branches.some((branch) => branch.id === branchId);
         if (!branchExists) throw new Error(`分支不存在：${branchId}`);
+        pauseTimeline();
         activeBranchId.value = branchId;
         currentEventId.value = null;
     }
@@ -111,6 +116,42 @@ export const useProjectStore = defineStore('project', () => {
         return target;
     }
 
+    function clearPlaybackTimer(): void {
+        if (playbackTimer !== null) clearInterval(playbackTimer);
+        playbackTimer = null;
+    }
+
+    function pauseTimeline(): void {
+        clearPlaybackTimer();
+        isTimelinePlaying.value = false;
+    }
+
+    function schedulePlayback(): void {
+        clearPlaybackTimer();
+        playbackTimer = setInterval(() => {
+            if (!stepTimeline(1)) pauseTimeline();
+        }, 1000 / playbackSpeed.value);
+    }
+
+    function playTimeline(): boolean {
+        if (isTimelinePlaying.value) return true;
+        const events = sortTimelineEvents(activeBranch.value?.events ?? []);
+        if (events.length === 0) return false;
+        const hasNext = currentEventId.value
+            ? events.findIndex((event) => event.id === currentEventId.value) < events.length - 1
+            : events.some((event) => event.at.year > currentDate.value.year);
+        if (!hasNext) setCurrentDate({ year: events[0]!.at.year - 1 });
+        isTimelinePlaying.value = true;
+        schedulePlayback();
+        return true;
+    }
+
+    function setPlaybackSpeed(speed: 0.5 | 1 | 2 | 4): void {
+        if (![0.5, 1, 2, 4].includes(speed)) throw new RangeError('播放速度只支持 0.5、1、2 或 4 倍');
+        playbackSpeed.value = speed;
+        if (isTimelinePlaying.value) schedulePlayback();
+    }
+
     function commitCountryFoundation(
         input: Omit<AppendCountryFoundationInput, 'project' | 'branchId' | 'at'>,
     ): TimelineEvent {
@@ -150,6 +191,8 @@ export const useProjectStore = defineStore('project', () => {
         activeBranchId,
         currentDate,
         currentEventId,
+        isTimelinePlaying,
+        playbackSpeed,
         rootBranch,
         activeBranch,
         replaceProject,
@@ -159,6 +202,9 @@ export const useProjectStore = defineStore('project', () => {
         setCurrentDate,
         jumpToEvent,
         stepTimeline,
+        playTimeline,
+        pauseTimeline,
+        setPlaybackSpeed,
         commitCountryFoundation,
         replaceCountryDetails,
         setCountryArchiveStatus,

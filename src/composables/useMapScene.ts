@@ -11,7 +11,8 @@ import { TerrainRebuildScheduler } from '@/map/terrainRebuildScheduler';
 import { resolveTerrainPickDebugEnabled } from '@/map/terrainPickDebug';
 import type { TerrainPickResult } from '@/map/terrainPicker';
 import type { NormalizedPoint } from '@/domain/model';
-import { replayTerritoryOwnershipAtCursor } from '@/territory/ownershipReplay';
+import { replayTerritoryHistory, replayTerritoryOwnershipAtCursor } from '@/territory/ownershipReplay';
+import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
 
 export interface MapSceneBindings {
     terrainPickDebugAvailable: boolean;
@@ -48,18 +49,26 @@ export function useMapScene(
     const territoryPreviewInput = computed(() => {
         const preview = activePreview.value;
         const derivedData = territoryDerivedData.value;
-        if (!preview
-            || isPreviewing.value
+        if (isPreviewing.value
             || territoryDerivedStatus.value !== 'ready'
             || !derivedData
-            || preview.sourceTerrainKey !== derivedData.terrainKey) {
+        ) {
             return null;
         }
-        return {
-            candidateBits: preview.candidate.previewBits,
-            landBits: derivedData.landMask.bits,
-            color: preview.targetColor,
-        };
+        if (preview && preview.sourceTerrainKey === derivedData.terrainKey) {
+            return { candidateBits: preview.candidate.previewBits, landBits: derivedData.landMask.bits, color: preview.targetColor };
+        }
+        const branch = activeBranch.value;
+        const eventId = currentEventId.value;
+        if (!branch || !eventId) return null;
+        const event = branch.events.find((item) => item.id === eventId);
+        if (!event) return null;
+        const delta = replayTerritoryHistory(project.value.countries, branch.events, event.at)
+            .deltas.find((item) => item.eventId === eventId);
+        if (!delta || delta.changedCells.length === 0) return null;
+        const bits = new Uint8Array(Math.ceil(TERRITORY_GRID_CELL_COUNT / 8));
+        for (const cellIndex of delta.changedCells) bits[cellIndex >>> 3] = bits[cellIndex >>> 3]! | (1 << (cellIndex & 7));
+        return { candidateBits: bits, landBits: derivedData.landMask.bits, color: '#FBBF24' };
     });
     const territoryOwnershipInput = computed(() => {
         const derivedData = territoryDerivedData.value;
