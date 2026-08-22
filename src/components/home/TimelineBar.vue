@@ -57,7 +57,7 @@ function updateSpeed(event: Event): void {
         </select>
         <select :value="currentEventId ?? ''" aria-label="跳转到事件" @change="selectEvent">
             <option value="">选择事件…</option>
-            <option v-for="event in events" :key="event.id" :value="event.id">{{ event.at.year }} · {{ event.title }}</option>
+            <option v-for="event in events" :key="event.id" :value="event.id">{{ event.at.year }} · {{ event.revision ? '[修订] ' : '' }}{{ event.title }}</option>
         </select>
     </section>
 </template>

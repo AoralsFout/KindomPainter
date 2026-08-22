@@ -15,6 +15,7 @@ import {
     appendTerritoryOverlay,
     type AppendTerritoryOverlayInput,
 } from '@/domain/territoryOverlayEvent';
+import { appendEventRevision, type AppendEventRevisionInput } from '@/domain/eventRevision';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -186,6 +187,14 @@ export const useProjectStore = defineStore('project', () => {
         return commit.event;
     }
 
+    function commitEventRevision(
+        input: Omit<AppendEventRevisionInput, 'project' | 'branchId' | 'at'>,
+    ): TimelineEvent {
+        const commit = appendEventRevision({ ...input, project: project.value, branchId: activeBranchId.value, at: currentDate.value });
+        project.value = commit.project;
+        return commit.event;
+    }
+
     return {
         project,
         activeBranchId,
@@ -209,5 +218,6 @@ export const useProjectStore = defineStore('project', () => {
         replaceCountryDetails,
         setCountryArchiveStatus,
         commitTerritoryOverlay,
+        commitEventRevision,
     };
 });

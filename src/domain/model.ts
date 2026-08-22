@@ -127,6 +127,11 @@ export interface TimelineEvent {
     tags: string[];
     relatedCountryIds: EntityId[];
     changes: WorldChange[];
+    /** 历史修订永远是新事件；被引用事件保持不可变。 */
+    revision?: {
+        ofEventId: EntityId;
+        reason?: string;
+    };
 }
 
 export interface BranchParent {

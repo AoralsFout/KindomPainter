@@ -4,7 +4,7 @@ import {
     type WorldChange,
     type WorldProject,
 } from './model';
-import { isValidEventOrder, isValidWorldDate } from './timeline';
+import { compareTimelineEvents, isValidEventOrder, isValidWorldDate } from './timeline';
 import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
 
 export interface ProjectValidationIssue {
@@ -348,6 +348,14 @@ function validateEvent(
     validateOptionalString(value.description, `${path}.description`, issues);
     validateStringArray(value.tags, `${path}.tags`, issues);
     validateStringArray(value.relatedCountryIds, `${path}.relatedCountryIds`, issues);
+    if (value.revision !== undefined) {
+        if (!isRecord(value.revision)) {
+            addIssue(issues, `${path}.revision`, '必须是修订引用');
+        } else {
+            validateRequiredString(value.revision.ofEventId, `${path}.revision.ofEventId`, issues);
+            validateOptionalString(value.revision.reason, `${path}.revision.reason`, issues);
+        }
+    }
     if (Array.isArray(value.relatedCountryIds)) {
         value.relatedCountryIds.forEach((countryId, index) => {
             if (typeof countryId === 'string' && !knownCountryIds.has(countryId)) {
@@ -459,6 +467,25 @@ export function validateWorldProject(value: unknown): ProjectValidationResult {
                             addIssue(issues, `${path}.events[${eventIndex}].id`, '事件 ID 重复');
                         }
                         eventIds.add(eventId);
+                    }
+                });
+                const branchEventById = new Map(branch.events
+                    .filter(isRecord)
+                    .filter((event) => typeof event.id === 'string')
+                    .map((event) => [event.id as string, event]));
+                branch.events.forEach((timelineEvent, eventIndex) => {
+                    if (!isRecord(timelineEvent) || !isRecord(timelineEvent.revision)
+                        || typeof timelineEvent.revision.ofEventId !== 'string') return;
+                    const original = branchEventById.get(timelineEvent.revision.ofEventId);
+                    const revisionPath = `${path}.events[${eventIndex}].revision.ofEventId`;
+                    if (!original) {
+                        addIssue(issues, revisionPath, '必须引用同一分支中的现有事件');
+                    } else if (original === timelineEvent) {
+                        addIssue(issues, revisionPath, '事件不能修订自身');
+                    } else if (isValidWorldDate(original.at) && isValidEventOrder(original.order)
+                        && isValidWorldDate(timelineEvent.at) && isValidEventOrder(timelineEvent.order)
+                        && compareTimelineEvents(original as unknown as import('./model').TimelineEvent, timelineEvent as unknown as import('./model').TimelineEvent) >= 0) {
+                        addIssue(issues, revisionPath, '被修订事件必须排在修订事件之前');
                     }
                 });
             }

@@ -61,6 +61,7 @@ export function useTerritoryOverlayDrawing(
             || !targetCountryId.value) return;
         event.preventDefault();
         if (terrainStore.isPreviewing) return overlayStore.reportDrawingError('请先应用或放弃地形预览');
+        if (projectStore.currentEventId) return overlayStore.reportDrawingError('当前正定位到历史事件；请将时间线拖到年份末后再创作');
         const derived = derivedStore.data;
         if (derivedStore.status !== 'ready' || !derived) return overlayStore.reportDrawingError('领土数据仍在准备，请稍后重试');
         const start = point(pickTerrain(event.clientX, event.clientY));

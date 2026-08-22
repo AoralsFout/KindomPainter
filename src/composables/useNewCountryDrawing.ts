@@ -80,6 +80,10 @@ export function useNewCountryDrawing(
             reportError('请先应用或放弃地形预览，再圈定国家');
             return;
         }
+        if (projectStore.currentEventId) {
+            reportError('当前正定位到历史事件；请将时间线拖到年份末后再创作');
+            return;
+        }
         const derivedData = territoryDerivedStore.data;
         if (territoryDerivedStore.status !== 'ready' || !derivedData) {
             reportError('领土数据仍在准备，请稍后重试');
