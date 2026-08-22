@@ -2,10 +2,17 @@
 import { storeToRefs } from 'pinia';
 import { useEditorStore } from '@/stores/editor';
 import { useProjectStore } from '@/stores/project';
+import { useCountryCreationStore } from '@/stores/countryCreation';
 
 const editorStore = useEditorStore();
 const projectStore = useProjectStore();
+const countryCreationStore = useCountryCreationStore();
 const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
+
+function beginCountryCreation(): void {
+    editorStore.selectTool('country');
+    countryCreationStore.beginNaming();
+}
 </script>
 
 <template>
@@ -31,12 +38,27 @@ const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
         </section>
 
         <section class="tree-section country-section">
-            <h3>国家</h3>
+            <div class="section-title-row">
+                <h3>国家</h3>
+                <button
+                    class="section-action"
+                    type="button"
+                    :disabled="countryCreationStore.isActive"
+                    @click="beginCountryCreation"
+                >
+                    + 新建
+                </button>
+            </div>
             <div v-if="project.countries.length === 0" class="empty-tip compact">
                 <p class="tip-main">尚未创建国家</p>
                 <p class="tip-sub">国家会在首次领土覆盖确认后出现在这里</p>
-                <button class="primary-btn" type="button" @click="editorStore.selectTool('country')">
-                    准备创建第一个国家
+                <button
+                    class="primary-btn"
+                    type="button"
+                    :disabled="countryCreationStore.isActive"
+                    @click="beginCountryCreation"
+                >
+                    {{ countryCreationStore.isActive ? '正在创建国家' : '准备创建第一个国家' }}
                 </button>
             </div>
             <template v-else>
@@ -91,6 +113,26 @@ const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
     font-size: 0.72vw;
     color: #6b7280;
     font-weight: 600;
+}
+
+.section-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.section-action {
+    padding: 0;
+    border: 0;
+    color: #3f6fd8;
+    background: transparent;
+    font-size: 0.68vw;
+    cursor: pointer;
+}
+
+.section-action:disabled {
+    color: #9ca3af;
+    cursor: default;
 }
 
 .tree-item {
@@ -149,5 +191,10 @@ const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
 
 .empty-tip .primary-btn {
     margin-top: 0.7vw;
+}
+
+.empty-tip .primary-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
 }
 </style>

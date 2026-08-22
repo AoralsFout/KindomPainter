@@ -1,11 +1,23 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { TOOL_LIST } from '@/types/editor';
+import { TOOL_LIST, type ToolId } from '@/types/editor';
 import { useEditorStore } from '@/stores/editor';
+import { useCountryCreationStore } from '@/stores/countryCreation';
 import ToolIcon from './ToolIcon.vue';
 
 const store = useEditorStore();
+const countryCreationStore = useCountryCreationStore();
 const { activeTool } = storeToRefs(store);
+
+function selectTool(tool: ToolId): void {
+    if (tool === 'country') {
+        store.selectTool(tool);
+        countryCreationStore.beginNaming();
+        return;
+    }
+    countryCreationStore.cancelCreation();
+    store.selectTool(tool);
+}
 </script>
 
 <template>
@@ -17,7 +29,7 @@ const { activeTool } = storeToRefs(store);
                 class="tool-item"
                 :class="{ active: activeTool === tool.id }"
                 :title="tool.hint"
-                @click="store.selectTool(tool.id)"
+                @click="selectTool(tool.id)"
             >
                 <span class="tool-item-icon">
                     <ToolIcon :tool="tool.id" />

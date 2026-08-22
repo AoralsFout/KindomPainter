@@ -8,12 +8,15 @@ import {
     type RightPanelTab,
 } from '@/types/editor';
 import { useEditorStore } from '@/stores/editor';
+import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 import type { TerrainMeshQuality } from '@/terrain/quality';
 
 const editorStore = useEditorStore();
+const countryCreationStore = useCountryCreationStore();
 const terrainSettings = useTerrainSettingsStore();
 const { activeTool, rightPanelTab, terrainMeshQuality } = storeToRefs(editorStore);
+const { phase: countryCreationPhase, pendingCountry } = storeToRefs(countryCreationStore);
 const activeToolDef = computed(() => TOOL_LIST.find((tool) => tool.id === activeTool.value)!);
 const seedInput = ref(terrainSettings.effectiveTerrain.seed);
 const statusMessage = ref('');
@@ -178,10 +181,20 @@ function retainHistoryAndApply(): void {
             </div>
 
             <template v-else>
-                <p class="tool-hint">{{ activeToolDef.hint }}</p>
+                <p class="tool-hint">
+                    <template v-if="activeTool === 'country' && countryCreationPhase === 'drawing'">
+                        为“{{ pendingCountry?.name }}”圈定初始领土
+                    </template>
+                    <template v-else>{{ activeToolDef.hint }}</template>
+                </p>
 
                 <section v-if="activeTool === 'country'" class="prop-group">
-                    <div class="rule-card">
+                    <div v-if="countryCreationPhase === 'drawing'" class="rule-card">
+                        <strong>新国家闭合圈选</strong>
+                        <p>在同一片无主之地内部画出闭环；首尾接近时会自动闭合。</p>
+                        <p>轨迹不能跨越水域或已有国家；完成后会先显示预览，不会立即写入历史。</p>
+                    </div>
+                    <div v-else class="rule-card">
                         <strong>连通区域覆盖</strong>
                         <p>先创建或选择国家，再从同一连通领土内起笔并回到该区域。</p>
                         <p>国家代表色由系统自动分配；完成画线后会先预览，不会立即修改历史。</p>
