@@ -4,6 +4,7 @@ import { MapScene } from '@/map/mapScene';
 import { useEditorStore } from '@/stores/editor';
 import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 import { terrainMeshResolution } from '@/terrain/quality';
+import { TerrainRebuildScheduler } from '@/map/terrainRebuildScheduler';
 
 export function useMapScene(
     containerRef: Ref<HTMLElement | null>,
@@ -12,15 +13,18 @@ export function useMapScene(
     const editorStore = useEditorStore();
     const terrainSettingsStore = useTerrainSettingsStore();
     const { terrainMeshQuality } = storeToRefs(editorStore);
-    const { effectiveTerrain } = storeToRefs(terrainSettingsStore);
+    const { effectiveTerrain, isPreviewing } = storeToRefs(terrainSettingsStore);
     const sceneInput = computed(() => ({
         terrain: effectiveTerrain.value,
-        resolution: terrainMeshResolution(terrainMeshQuality.value),
+        resolution: terrainMeshResolution(isPreviewing.value ? 'verylow' : terrainMeshQuality.value),
     }));
     let mapScene: MapScene | null = null;
+    const rebuildScheduler = new TerrainRebuildScheduler((terrain, resolution) => {
+        mapScene?.rebuildTerrain(terrain, resolution);
+    });
 
     watch(sceneInput, ({ terrain, resolution }) => {
-        mapScene?.rebuildTerrain(terrain, resolution);
+        rebuildScheduler.schedule(terrain, resolution);
     }, { deep: true });
 
     onMounted(() => {
@@ -32,6 +36,7 @@ export function useMapScene(
     });
 
     onUnmounted(() => {
+        rebuildScheduler.dispose();
         mapScene?.dispose();
         mapScene = null;
     });

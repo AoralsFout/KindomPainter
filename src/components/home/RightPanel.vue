@@ -294,7 +294,7 @@ function retainHistoryAndApply(): void {
                 </label>
             </section>
 
-            <p class="message warning">请先在“显示”中选择“超低”地形模型精度以加速预览效果生成</p>
+            <p class="message warning">参数预览会自动使用超低精度；应用或放弃后恢复“显示”中的精度设置</p>
             <p v-if="errorMessage" class="message error" role="alert">{{ errorMessage }}</p>
             <p v-if="statusMessage" class="message success" role="status">{{ statusMessage }}</p>
 
