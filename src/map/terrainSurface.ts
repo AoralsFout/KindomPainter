@@ -14,6 +14,7 @@ import {
     MAP_WIDTH,
     TERRAIN_HEIGHT_SCALE,
 } from './constants';
+import { worldPointToUv } from './mapCoordinates';
 
 export function createTerrainGeometry(
     config: TerrainConfig,
@@ -35,8 +36,7 @@ export function createTerrainGeometry(
     for (let index = 0; index < positions.count; index++) {
         const x = positions.getX(index);
         const z = positions.getZ(index);
-        const u = x / MAP_WIDTH + 0.5;
-        const v = z / MAP_HEIGHT + 0.5;
+        const { u, v } = worldPointToUv({ x, z });
         const height = sampleHeight(u, v);
         positions.setY(
             index,
@@ -62,4 +62,9 @@ export function createTerrainSampler(config: TerrainConfig): (u: number, v: numb
     const noise: NoiseFunction2D = createSeededNoise(config.seed);
     const generationConfig = terrainGenerationConfigOf(config);
     return (u, v) => terrainHeightAt(u, v, noise, generationConfig);
+}
+
+export function createTerrainWorldHeightSampler(config: TerrainConfig): (u: number, v: number) => number {
+    const sampleHeight = createTerrainSampler(config);
+    return (u, v) => (sampleHeight(u, v) - config.seaLevel) * TERRAIN_HEIGHT_SCALE;
 }

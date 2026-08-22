@@ -10,7 +10,7 @@ import {
     SKY_TOP,
 } from './constants';
 import { MapInputController } from './inputController';
-import { createTerrainGeometry } from './terrainSurface';
+import { createTerrainGeometry, createTerrainWorldHeightSampler } from './terrainSurface';
 import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrainPicker';
 
 function createSkyGradient(): THREE.CanvasTexture {
@@ -42,6 +42,7 @@ export class MapScene {
     private readonly waterMaterial: THREE.MeshStandardMaterial;
     private readonly skyTexture: THREE.CanvasTexture;
     private readonly resizeObserver: ResizeObserver;
+    private terrainWorldHeight: (u: number, v: number) => number;
     private disposed = false;
 
     constructor(
@@ -50,6 +51,7 @@ export class MapScene {
         terrainConfig: TerrainConfig,
         terrainResolution: TerrainMeshResolution,
     ) {
+        this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -103,6 +105,7 @@ export class MapScene {
         if (this.disposed) return;
         const previousGeometry = this.terrain.geometry;
         this.terrain.geometry = createTerrainGeometry(terrainConfig, terrainResolution);
+        this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
         previousGeometry.dispose();
     }
 
@@ -114,8 +117,7 @@ export class MapScene {
         if (this.disposed) return null;
         const ndc = clientToNdc(clientX, clientY, this.container.getBoundingClientRect());
         this.camera.updateMatrixWorld();
-        this.terrain.updateMatrixWorld();
-        return pickTerrainPoint(this.camera, this.terrain, ndc.x, ndc.y);
+        return pickTerrainPoint(this.camera, this.terrainWorldHeight, ndc.x, ndc.y);
     }
 
     dispose(): void {
