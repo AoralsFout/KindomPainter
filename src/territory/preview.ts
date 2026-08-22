@@ -20,6 +20,8 @@ export interface TerritoryPreviewPixelData {
     readonly visibleCellCount: number;
 }
 
+export type TerritoryPreviewSurface = 'land' | 'water';
+
 const TERRITORY_BIT_LENGTH = Math.ceil(TERRITORY_GRID_CELL_COUNT / 8);
 
 function hasBit(bits: Uint8Array, cellIndex: number): boolean {
@@ -56,6 +58,7 @@ function validateBitLength(name: string, bits: Uint8Array): void {
  */
 export function createTerritoryPreviewPixelData(
     input: TerritoryPreviewPixelInput,
+    surface: TerritoryPreviewSurface = 'land',
 ): TerritoryPreviewPixelData {
     validateBitLength('候选位图', input.candidateBits);
     validateBitLength('陆地位图', input.landBits);
@@ -68,9 +71,9 @@ export function createTerritoryPreviewPixelData(
     let visibleCellCount = 0;
 
     for (let cellIndex = 0; cellIndex < TERRITORY_GRID_CELL_COUNT; cellIndex++) {
-        if (!hasBit(input.candidateBits, cellIndex) || !hasBit(input.landBits, cellIndex)) {
-            continue;
-        }
+        const isLand = hasBit(input.landBits, cellIndex);
+        if (!hasBit(input.candidateBits, cellIndex)
+            || (surface === 'land' ? !isLand : isLand)) continue;
         const offset = cellIndex * 4;
         data[offset] = red;
         data[offset + 1] = green;

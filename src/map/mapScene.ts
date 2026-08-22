@@ -89,7 +89,7 @@ export class MapScene {
         );
         this.scene.add(this.terrain);
         this.territoryPreviewLayer = new TerritoryPreviewLayer(this.terrain.geometry);
-        this.scene.add(this.territoryPreviewLayer.mesh);
+        this.scene.add(this.territoryPreviewLayer.group);
         this.territoryStrokeLayer = new TerritoryStrokeLayer(this.terrainWorldHeight);
         this.scene.add(this.territoryStrokeLayer.line);
 

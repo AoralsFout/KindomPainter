@@ -28,29 +28,35 @@ function bitsWith(cellIndices: readonly number[]): Uint8Array {
 
 function previewInput(color = '#0072B2') {
     return {
-        candidateBits: bitsWith([0]),
+        candidateBits: bitsWith([0, 1]),
         landBits: bitsWith([0]),
         color,
     };
 }
 
 describe('territory preview texture', () => {
-    it('writes the target color only for candidate land and keeps water transparent', () => {
+    it('splits candidate land and water into complementary surface textures', () => {
         const topRight = TERRITORY_GRID_CELL_COUNT - 1;
-        const pixels = createTerritoryPreviewPixelData({
+        const input = {
             candidateBits: bitsWith([0, 1, topRight]),
             landBits: bitsWith([0, topRight]),
             color: ' #0072b2 ',
             alpha: 201,
-        });
+        };
+        const landPixels = createTerritoryPreviewPixelData(input, 'land');
+        const waterPixels = createTerritoryPreviewPixelData(input, 'water');
 
-        expect(pixels.width).toBe(TERRITORY_GRID_WIDTH);
-        expect(pixels.height).toBe(TERRITORY_GRID_HEIGHT);
-        expect(pixels.visibleCellCount).toBe(2);
+        expect(landPixels.width).toBe(TERRITORY_GRID_WIDTH);
+        expect(landPixels.height).toBe(TERRITORY_GRID_HEIGHT);
+        expect(landPixels.visibleCellCount).toBe(2);
+        expect(waterPixels.visibleCellCount).toBe(1);
         // 数据首像素是逻辑左下角，末像素是逻辑右上角。
-        expect(Array.from(pixels.data.slice(0, 4))).toEqual([0, 114, 178, 201]);
-        expect(Array.from(pixels.data.slice(4, 8))).toEqual([0, 0, 0, 0]);
-        expect(Array.from(pixels.data.slice(-4))).toEqual([0, 114, 178, 201]);
+        expect(Array.from(landPixels.data.slice(0, 4))).toEqual([0, 114, 178, 201]);
+        expect(Array.from(landPixels.data.slice(4, 8))).toEqual([0, 0, 0, 0]);
+        expect(Array.from(landPixels.data.slice(-4))).toEqual([0, 114, 178, 201]);
+        expect(Array.from(waterPixels.data.slice(0, 4))).toEqual([0, 0, 0, 0]);
+        expect(Array.from(waterPixels.data.slice(4, 8))).toEqual([0, 114, 178, 201]);
+        expect(Array.from(waterPixels.data.slice(-4))).toEqual([0, 0, 0, 0]);
     });
 
     it('configures a non-flipped nearest-filtered sRGB data texture', () => {
@@ -63,6 +69,7 @@ describe('territory preview texture', () => {
         expect(texture.magFilter).toBe(THREE.NearestFilter);
         expect(texture.minFilter).toBe(THREE.NearestFilter);
         expect(texture.colorSpace).toBe(THREE.SRGBColorSpace);
+        expect(texture.userData.visibleCellCount).toBe(1);
         texture.dispose();
     });
 
@@ -100,32 +107,68 @@ describe('territory preview layer lifecycle', () => {
         geometry.dispose();
     });
 
+    it('places the water candidate on a flat map-sized plane above sea level', () => {
+        const terrainGeometry = new THREE.PlaneGeometry(1, 1, 1, 1);
+        const layer = new TerritoryPreviewLayer(terrainGeometry);
+        const positions = layer.waterMesh.geometry.attributes.position as THREE.BufferAttribute;
+        const uvs = layer.waterMesh.geometry.attributes.uv as THREE.BufferAttribute;
+
+        expect(layer.waterMesh.position.y).toBeGreaterThan(0.0001);
+        for (let index = 0; index < positions.count; index++) {
+            expect(positions.getY(index)).toBeCloseTo(0);
+            const expected = worldPointToUv({
+                x: positions.getX(index),
+                z: positions.getZ(index),
+            });
+            expect(uvs.getX(index)).toBeCloseTo(expected.u);
+            expect(uvs.getY(index)).toBeCloseTo(expected.v);
+        }
+
+        layer.dispose();
+        terrainGeometry.dispose();
+    });
+
     it('replaces and clears owned textures without disposing shared terrain geometry', () => {
         const geometry = new THREE.PlaneGeometry(1, 1, 1, 1);
         const geometryDispose = vi.spyOn(geometry, 'dispose');
         const layer = new TerritoryPreviewLayer(geometry);
+        const waterGeometryDispose = vi.spyOn(layer.waterMesh.geometry, 'dispose');
 
         layer.show(previewInput());
         const firstTexture = layer.currentTexture!;
+        const firstWaterTexture = layer.currentWaterTexture!;
         const firstDispose = vi.spyOn(firstTexture, 'dispose');
+        const firstWaterDispose = vi.spyOn(firstWaterTexture, 'dispose');
         expect(layer.mesh.visible).toBe(true);
+        expect(layer.waterMesh.visible).toBe(true);
         expect(layer.material.map).toBe(firstTexture);
+        expect(layer.waterMaterial.map).toBe(firstWaterTexture);
 
         layer.show(previewInput('#D55E00'));
         const secondTexture = layer.currentTexture!;
+        const secondWaterTexture = layer.currentWaterTexture!;
         const secondDispose = vi.spyOn(secondTexture, 'dispose');
+        const secondWaterDispose = vi.spyOn(secondWaterTexture, 'dispose');
         expect(firstDispose).toHaveBeenCalledOnce();
+        expect(firstWaterDispose).toHaveBeenCalledOnce();
         expect(secondTexture).not.toBe(firstTexture);
+        expect(secondWaterTexture).not.toBe(firstWaterTexture);
 
         layer.clear();
         expect(secondDispose).toHaveBeenCalledOnce();
+        expect(secondWaterDispose).toHaveBeenCalledOnce();
         expect(layer.currentTexture).toBeNull();
+        expect(layer.currentWaterTexture).toBeNull();
         expect(layer.material.map).toBeNull();
+        expect(layer.waterMaterial.map).toBeNull();
         expect(layer.mesh.visible).toBe(false);
+        expect(layer.waterMesh.visible).toBe(false);
         expect(geometryDispose).not.toHaveBeenCalled();
+        expect(waterGeometryDispose).not.toHaveBeenCalled();
 
         layer.dispose();
         expect(geometryDispose).not.toHaveBeenCalled();
+        expect(waterGeometryDispose).toHaveBeenCalledOnce();
         geometry.dispose();
     });
 
@@ -134,10 +177,13 @@ describe('territory preview layer lifecycle', () => {
         const layer = new TerritoryPreviewLayer(geometry);
         layer.show(previewInput());
         const firstTexture = layer.currentTexture;
+        const firstWaterTexture = layer.currentWaterTexture;
 
         expect(() => layer.show(previewInput('invalid'))).toThrow('颜色无效');
         expect(layer.currentTexture).toBe(firstTexture);
+        expect(layer.currentWaterTexture).toBe(firstWaterTexture);
         expect(layer.mesh.visible).toBe(true);
+        expect(layer.waterMesh.visible).toBe(true);
 
         layer.dispose();
         geometry.dispose();
