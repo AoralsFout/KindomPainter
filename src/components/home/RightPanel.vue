@@ -19,6 +19,7 @@ const seedInput = ref(terrainSettings.effectiveTerrain.seed);
 const statusMessage = ref('');
 const errorMessage = ref('');
 const needsHistoryDecision = ref(false);
+const TERRAIN_PICK_DEBUG_AVAILABLE = import.meta.env.DEV;
 
 const TABS: { id: RightPanelTab; label: string }[] = [
     { id: 'inspector', label: '检查器' },
@@ -333,6 +334,13 @@ function retainHistoryAndApply(): void {
                 <div class="precision-note">
                     领土格网固定为 1024×716，不随这里的选项变化。
                 </div>
+                <label v-if="TERRAIN_PICK_DEBUG_AVAILABLE" class="debug-toggle">
+                    <input v-model="editorStore.terrainPickDebugEnabled" type="checkbox" />
+                    <span>
+                        <strong>地形拾取调试</strong>
+                        <small>显示指针落点及实时 u、v、y；仅开发环境可用</small>
+                    </span>
+                </label>
             </section>
         </template>
     </aside>
@@ -597,5 +605,37 @@ function retainHistoryAndApply(): void {
 .precision-note {
     margin: 0;
     color: #49617f;
+}
+
+.debug-toggle {
+    display: flex;
+    gap: 0.55vw;
+    align-items: flex-start;
+    padding: 0.6vw;
+    border: 1px dashed #c45380;
+    border-radius: 0.45vw;
+    color: #663047;
+    background: rgb(255 239 246 / 72%);
+    cursor: pointer;
+}
+
+.debug-toggle input {
+    margin-top: 0.12vw;
+}
+
+.debug-toggle span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2vw;
+}
+
+.debug-toggle strong {
+    font-size: 0.7vw;
+}
+
+.debug-toggle small {
+    color: #88576b;
+    font-size: 0.62vw;
+    line-height: 1.4;
 }
 </style>

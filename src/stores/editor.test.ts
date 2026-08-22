@@ -37,4 +37,12 @@ describe('editor store', () => {
         expect(store.rightPanelTab).toBe('terrain');
         expect(store.activeTool).toBe('cursor');
     });
+
+    it('keeps terrain pick debugging disabled by default', () => {
+        const store = useEditorStore();
+
+        expect(store.terrainPickDebugEnabled).toBe(false);
+        store.setTerrainPickDebugEnabled(true);
+        expect(store.terrainPickDebugEnabled).toBe(true);
+    });
 });

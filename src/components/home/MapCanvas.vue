@@ -6,6 +6,15 @@
             :class="{ 'is-pan-tool': store.activeTool === 'cursor' }"
             @contextmenu.prevent
         ></canvas>
+        <output v-if="terrainPickDebugAvailable && terrainPickDebugEnabled" class="terrain-pick-debug">
+            <strong>拾取调试</strong>
+            <template v-if="terrainPickDebug">
+                <span>u {{ terrainPickDebug.u.toFixed(4) }}</span>
+                <span>v {{ terrainPickDebug.v.toFixed(4) }}</span>
+                <span>y {{ terrainPickDebug.worldY.toFixed(4) }}</span>
+            </template>
+            <span v-else>移动指针到地形表面</span>
+        </output>
     </div>
 </template>
 
@@ -19,7 +28,11 @@ const canvasRef = ref<HTMLCanvasElement | null>(null);
 const store = useEditorStore();
 
 // 三维地图场景:地形、光照、海面、天空与摄像机交互
-useMapScene(containerRef, canvasRef);
+const {
+    terrainPickDebugAvailable,
+    terrainPickDebugEnabled,
+    terrainPickDebug,
+} = useMapScene(containerRef, canvasRef);
 </script>
 
 <style scoped>
@@ -35,5 +48,23 @@ useMapScene(containerRef, canvasRef);
     &.is-pan-tool {
         cursor: grab;
     }
+}
+
+.terrain-pick-debug {
+    position: absolute;
+    top: 1vw;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    gap: 0.65vw;
+    align-items: center;
+    padding: 0.4vw 0.65vw;
+    color: #ffeaf2;
+    font: 600 0.72vw/1.2 monospace;
+    pointer-events: none;
+    background: rgb(42 17 32 / 88%);
+    border: 1px solid #ff6da5;
+    border-radius: 0.35vw;
+    transform: translateX(-50%);
 }
 </style>

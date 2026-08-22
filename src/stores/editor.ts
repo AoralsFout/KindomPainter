@@ -17,6 +17,7 @@ export const useEditorStore = defineStore('editor', () => {
     const activeTool = ref<ToolId>('cursor');
     const rightPanelTab = ref<RightPanelTab>('inspector');
     const terrainMeshQuality = ref<TerrainMeshQuality>(DEFAULT_TERRAIN_MESH_QUALITY);
+    const terrainPickDebugEnabled = ref(false);
 
     const facility = reactive<FacilityBrushOptions>({ color: '#e89b3c', size: 1, shape: 'circle' });
     const path = reactive<PathBrushOptions>({ color: '#4a7fe0', width: 3, style: 'solid' });
@@ -34,15 +35,21 @@ export const useEditorStore = defineStore('editor', () => {
         rightPanelTab.value = tab;
     };
 
+    const setTerrainPickDebugEnabled = (enabled: boolean) => {
+        terrainPickDebugEnabled.value = enabled;
+    };
+
     return {
         activeTool,
         rightPanelTab,
         terrainMeshQuality,
+        terrainPickDebugEnabled,
         facility,
         path,
         arrow,
         selectTool,
         setTerrainMeshQuality,
+        setTerrainPickDebugEnabled,
         openRightPanelTab,
     };
 });

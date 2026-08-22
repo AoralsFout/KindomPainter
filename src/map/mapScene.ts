@@ -10,6 +10,7 @@ import {
     SKY_TOP,
 } from './constants';
 import { MapInputController } from './inputController';
+import { terrainPickMarkerPosition } from './terrainPickDebug';
 import { createTerrainGeometry, createTerrainWorldHeightSampler } from './terrainSurface';
 import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrainPicker';
 
@@ -42,7 +43,11 @@ export class MapScene {
     private readonly waterMaterial: THREE.MeshStandardMaterial;
     private readonly skyTexture: THREE.CanvasTexture;
     private readonly resizeObserver: ResizeObserver;
+    private terrainPickMarkerGeometry: THREE.SphereGeometry | null = null;
+    private terrainPickMarkerMaterial: THREE.MeshBasicMaterial | null = null;
+    private terrainPickMarker: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> | null = null;
     private terrainWorldHeight: (u: number, v: number) => number;
+    private terrainPickDebugEnabled = false;
     private disposed = false;
 
     constructor(
@@ -50,6 +55,7 @@ export class MapScene {
         canvas: HTMLCanvasElement,
         terrainConfig: TerrainConfig,
         terrainResolution: TerrainMeshResolution,
+        terrainPickDebugAvailable = false,
     ) {
         this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -74,6 +80,22 @@ export class MapScene {
             this.terrainMaterial,
         );
         this.scene.add(this.terrain);
+
+        if (terrainPickDebugAvailable) {
+            this.terrainPickMarkerGeometry = new THREE.SphereGeometry(0.035, 12, 8);
+            this.terrainPickMarkerMaterial = new THREE.MeshBasicMaterial({
+                color: 0xff3f81,
+                depthTest: false,
+                depthWrite: false,
+            });
+            this.terrainPickMarker = new THREE.Mesh(
+                this.terrainPickMarkerGeometry,
+                this.terrainPickMarkerMaterial,
+            );
+            this.terrainPickMarker.visible = false;
+            this.terrainPickMarker.renderOrder = 10;
+            this.scene.add(this.terrainPickMarker);
+        }
 
         this.waterGeometry = new THREE.PlaneGeometry(SEA_HALF_SIZE * 2, SEA_HALF_SIZE * 2);
         this.waterGeometry.rotateX(-Math.PI / 2);
@@ -106,18 +128,42 @@ export class MapScene {
         const previousGeometry = this.terrain.geometry;
         this.terrain.geometry = createTerrainGeometry(terrainConfig, terrainResolution);
         this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
+        this.clearTerrainPickDebug();
         previousGeometry.dispose();
     }
 
     /**
      * 从客户端像素坐标拾取真实地形表面，返回世界坐标与逻辑 (u, v)。
-     * 命中的是位移后的三维网格而非 y=0 平面；地图之外的射线返回 null。
+     * 命中的是确定性高度函数定义的表面而非 y=0 平面；地图之外的射线返回 null。
      */
     pickTerrain(clientX: number, clientY: number): TerrainPickResult | null {
         if (this.disposed) return null;
         const ndc = clientToNdc(clientX, clientY, this.container.getBoundingClientRect());
         this.camera.updateMatrixWorld();
         return pickTerrainPoint(this.camera, this.terrainWorldHeight, ndc.x, ndc.y);
+    }
+
+    setTerrainPickDebugEnabled(enabled: boolean): void {
+        if (this.disposed) return;
+        this.terrainPickDebugEnabled = enabled && this.terrainPickMarker !== null;
+        if (!enabled) this.clearTerrainPickDebug();
+    }
+
+    updateTerrainPickDebug(clientX: number, clientY: number): TerrainPickResult | null {
+        if (this.disposed || !this.terrainPickDebugEnabled) return null;
+        const pick = this.pickTerrain(clientX, clientY);
+        if (!pick) {
+            this.clearTerrainPickDebug();
+            return null;
+        }
+        const marker = terrainPickMarkerPosition(pick);
+        this.terrainPickMarker?.position.set(marker.x, marker.y, marker.z);
+        if (this.terrainPickMarker) this.terrainPickMarker.visible = true;
+        return pick;
+    }
+
+    clearTerrainPickDebug(): void {
+        if (this.terrainPickMarker) this.terrainPickMarker.visible = false;
     }
 
     dispose(): void {
@@ -128,6 +174,8 @@ export class MapScene {
         this.renderer.setAnimationLoop(null);
         this.terrain.geometry.dispose();
         this.terrainMaterial.dispose();
+        this.terrainPickMarkerGeometry?.dispose();
+        this.terrainPickMarkerMaterial?.dispose();
         this.waterGeometry.dispose();
         this.waterMaterial.dispose();
         this.skyTexture.dispose();
