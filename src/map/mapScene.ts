@@ -11,6 +11,10 @@ import {
 } from './constants';
 import { MapInputController } from './inputController';
 import { terrainPickMarkerPosition } from './terrainPickDebug';
+import {
+    TerritoryPreviewLayer,
+    type TerritoryPreviewTextureInput,
+} from './territoryPreviewLayer';
 import { createTerrainGeometry, createTerrainWorldHeightSampler } from './terrainSurface';
 import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrainPicker';
 
@@ -39,6 +43,7 @@ export class MapScene {
     private readonly inputController: MapInputController;
     private readonly terrainMaterial: THREE.MeshStandardMaterial;
     private readonly terrain: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+    private readonly territoryPreviewLayer: TerritoryPreviewLayer;
     private readonly waterGeometry: THREE.PlaneGeometry;
     private readonly waterMaterial: THREE.MeshStandardMaterial;
     private readonly skyTexture: THREE.CanvasTexture;
@@ -80,6 +85,8 @@ export class MapScene {
             this.terrainMaterial,
         );
         this.scene.add(this.terrain);
+        this.territoryPreviewLayer = new TerritoryPreviewLayer(this.terrain.geometry);
+        this.scene.add(this.territoryPreviewLayer.mesh);
 
         if (terrainPickDebugAvailable) {
             this.terrainPickMarkerGeometry = new THREE.SphereGeometry(0.035, 12, 8);
@@ -127,9 +134,16 @@ export class MapScene {
         if (this.disposed) return;
         const previousGeometry = this.terrain.geometry;
         this.terrain.geometry = createTerrainGeometry(terrainConfig, terrainResolution);
+        this.territoryPreviewLayer.setGeometry(this.terrain.geometry);
         this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
         this.clearTerrainPickDebug();
         previousGeometry.dispose();
+    }
+
+    setTerritoryPreview(input: TerritoryPreviewTextureInput | null): void {
+        if (this.disposed) return;
+        if (input) this.territoryPreviewLayer.show(input);
+        else this.territoryPreviewLayer.clear();
     }
 
     /**
@@ -172,6 +186,7 @@ export class MapScene {
         this.inputController.dispose();
         this.resizeObserver.disconnect();
         this.renderer.setAnimationLoop(null);
+        this.territoryPreviewLayer.dispose();
         this.terrain.geometry.dispose();
         this.terrainMaterial.dispose();
         this.terrainPickMarkerGeometry?.dispose();
