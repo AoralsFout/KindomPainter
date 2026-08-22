@@ -46,6 +46,11 @@ function retryDrawing(): void {
     creationStore.retryDrawing();
     editorStore.selectTool('country');
 }
+
+function commitFoundation(): void {
+    const result = creationStore.commitFoundation();
+    if (result.status === 'committed') editorStore.selectTool('cursor');
+}
 </script>
 
 <template>
@@ -140,6 +145,14 @@ function retryDrawing(): void {
                 <span v-else>请在同一片无主之地内部画出闭环；可经过水域，但区域必须包含陆地</span>
             </div>
             <div class="drawing-actions">
+                <button
+                    v-if="phase === 'preview'"
+                    class="primary-btn"
+                    type="button"
+                    @click="commitFoundation"
+                >
+                    确认建立国家
+                </button>
                 <button v-if="phase === 'preview'" class="ghost-btn" type="button" @click="retryDrawing">
                     重新圈选
                 </button>

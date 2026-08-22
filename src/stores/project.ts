@@ -1,10 +1,14 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { validateWorldProject, WorldProjectCodecError } from '@/domain/codec';
-import type { EntityId, WorldDate, WorldProject } from '@/domain/model';
+import type { EntityId, TimelineEvent, WorldDate, WorldProject } from '@/domain/model';
 import { createEmptyWorldProject, type CreateWorldProjectInput } from '@/domain/project';
 import type { TerrainConfig } from '@/domain/terrain';
 import { isValidWorldDate } from '@/domain/timeline';
+import {
+    appendCountryFoundation,
+    type AppendCountryFoundationInput,
+} from '@/domain/countryFoundation';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -64,6 +68,19 @@ export const useProjectStore = defineStore('project', () => {
         currentDate.value = { ...date };
     }
 
+    function commitCountryFoundation(
+        input: Omit<AppendCountryFoundationInput, 'project' | 'branchId' | 'at'>,
+    ): TimelineEvent {
+        const commit = appendCountryFoundation({
+            ...input,
+            project: project.value,
+            branchId: activeBranchId.value,
+            at: currentDate.value,
+        });
+        project.value = commit.project;
+        return commit.event;
+    }
+
     return {
         project,
         activeBranchId,
@@ -75,5 +92,6 @@ export const useProjectStore = defineStore('project', () => {
         replaceTerrainConfig,
         selectBranch,
         setCurrentDate,
+        commitCountryFoundation,
     };
 });

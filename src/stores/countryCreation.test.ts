@@ -6,10 +6,12 @@ import { useCountryCreationStore } from './countryCreation';
 import { useProjectStore } from './project';
 import { useTerritoryPreviewStore, type ValidNewCountryCandidate } from './territoryPreview';
 import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
+import { territoryTerrainConfigKey } from '@/territory/derivedData';
+import { replayTerritoryOwnership } from '@/territory/ownershipReplay';
 
 function fakeCandidate(): ValidNewCountryCandidate {
     const previewBits = new Uint8Array(TERRITORY_GRID_CELL_COUNT / 8);
-    previewBits[0] = 1;
+    previewBits[0] = 0b11;
     return {
         status: 'valid',
         sourceComponentId: 'component:country:unclaimed:0',
@@ -20,11 +22,11 @@ function fakeCandidate(): ValidNewCountryCandidate {
             { u: 0.2, v: 0.1 },
             { u: 0.2, v: 0.2 },
         ]),
-        cells: new Uint32Array([0]),
+        cells: new Uint32Array([0, 1]),
         landCellCount: 1,
-        waterCellCount: 0,
+        waterCellCount: 1,
         previewBits,
-        affectedCells: { encoding: 'rle-v1', runs: [{ start: 0, length: 1 }] },
+        affectedCells: { encoding: 'rle-v1', runs: [{ start: 0, length: 2 }] },
     };
 }
 
@@ -152,5 +154,102 @@ describe('country creation store', () => {
 
         expect(store.phase).toBe('idle');
         expect(store.draftName).toBe('');
+    });
+
+    it('commits the country and mixed land-water territory as one foundation event', () => {
+        const projectStore = useProjectStore();
+        const store = useCountryCreationStore();
+        const previewStore = useTerritoryPreviewStore();
+        projectStore.setCurrentDate({ year: 320 });
+        const originalProject = projectStore.project;
+        store.beginNaming();
+        store.updateDraftName('海陆共和国');
+        const named = store.confirmName();
+        expect(named.status).toBe('ready');
+        const candidate = fakeCandidate();
+        store.showCandidatePreview(
+            candidate,
+            territoryTerrainConfigKey(projectStore.project.terrain),
+        );
+
+        const result = store.commitFoundation();
+
+        expect(result.status).toBe('committed');
+        if (result.status !== 'committed') return;
+        expect(projectStore.project).not.toBe(originalProject);
+        expect(originalProject.countries).toEqual([]);
+        expect(originalProject.branches[0]!.events).toEqual([]);
+        expect(projectStore.project.countries).toEqual([result.country]);
+        expect(projectStore.activeBranch?.events).toEqual([result.event]);
+        expect(result.event).toMatchObject({
+            at: { year: 320 },
+            order: 0,
+            title: '海陆共和国建立',
+            relatedCountryIds: [result.country.id],
+        });
+        expect(result.event.changes[0]).toMatchObject({
+            type: 'territory-overlay',
+            targetCountryId: result.country.id,
+            sourceComponentId: candidate.sourceComponentId,
+            affectedCells: candidate.affectedCells,
+        });
+        const ownership = replayTerritoryOwnership(
+            projectStore.project.countries,
+            projectStore.activeBranch!.events,
+            projectStore.currentDate,
+        );
+        expect([...ownership.ownerIndexByCell.slice(0, 2)]).toEqual([1, 1]);
+        expect(store.phase).toBe('idle');
+        expect(store.pendingCountry).toBeNull();
+        expect(previewStore.activePreview).toBeNull();
+
+        const duplicate = store.commitFoundation();
+        expect(duplicate).toEqual({ status: 'invalid', message: '当前没有可确认的建国预览' });
+        expect(projectStore.project.countries).toHaveLength(1);
+        expect(projectStore.activeBranch?.events).toHaveLength(1);
+    });
+
+    it('keeps a stale preview uncommitted when the year changes', () => {
+        const projectStore = useProjectStore();
+        const store = useCountryCreationStore();
+        store.beginNaming();
+        store.updateDraftName('旧年份草稿');
+        store.confirmName();
+        store.showCandidatePreview(
+            fakeCandidate(),
+            territoryTerrainConfigKey(projectStore.project.terrain),
+        );
+
+        projectStore.setCurrentDate({ year: 1 });
+        const result = store.commitFoundation();
+
+        expect(result).toEqual({
+            status: 'invalid',
+            message: '项目、世界线或年份已变化，请重新圈选',
+        });
+        expect(store.phase).toBe('preview');
+        expect(store.drawingError).toContain('年份已变化');
+        expect(projectStore.project.countries).toEqual([]);
+        expect(projectStore.activeBranch?.events).toEqual([]);
+    });
+
+    it('rejects inconsistent preview data without partially creating a country', () => {
+        const projectStore = useProjectStore();
+        const store = useCountryCreationStore();
+        store.beginNaming();
+        store.updateDraftName('损坏候选');
+        store.confirmName();
+        const candidate = { ...fakeCandidate(), waterCellCount: 2 };
+        store.showCandidatePreview(
+            candidate,
+            territoryTerrainConfigKey(projectStore.project.terrain),
+        );
+
+        expect(store.commitFoundation()).toEqual({
+            status: 'invalid',
+            message: '领土预览的水陆统计已失效，请重新圈选',
+        });
+        expect(projectStore.project.countries).toEqual([]);
+        expect(projectStore.activeBranch?.events).toEqual([]);
     });
 });
