@@ -34,12 +34,19 @@ import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useNewCountryDrawing } from '@/composables/useNewCountryDrawing';
 import { useTerritoryOverlayDrawing } from '@/composables/useTerritoryOverlayDrawing';
 import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
+import { useProjectStore } from '@/stores/project';
+import { useCountrySelectionStore } from '@/stores/countrySelection';
+import { replayTerritoryOwnershipAtCursor } from '@/territory/ownershipReplay';
+import { territoryOwnerAtPoint } from '@/territory/territoryHitTest';
+import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 
 const containerRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const store = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
 const overlayStore = useTerritoryOverlayStore();
+const projectStore = useProjectStore();
+const countrySelectionStore = useCountrySelectionStore();
 
 // 三维地图场景:地形、光照、海面、天空与摄像机交互
 const {
@@ -51,11 +58,59 @@ const {
 } = useMapScene(containerRef, canvasRef);
 const drawing = useNewCountryDrawing(canvasRef, pickTerrain, setTerritoryStroke);
 const overlayDrawing = useTerritoryOverlayDrawing(canvasRef, pickTerrain, setTerritoryStroke);
+let selectionPointerId: number | null = null;
+let selectionStartX = 0;
+let selectionStartY = 0;
+let selectionMoved = false;
 
-function handlePointerDown(event: PointerEvent): void { drawing.handlePointerDown(event); overlayDrawing.handlePointerDown(event); }
-function handlePointerMove(event: PointerEvent): void { drawing.handlePointerMove(event); overlayDrawing.handlePointerMove(event); }
-function handlePointerUp(event: PointerEvent): void { drawing.handlePointerUp(event); overlayDrawing.handlePointerUp(event); }
-function handlePointerCancel(event: PointerEvent): void { drawing.handlePointerCancel(event); overlayDrawing.handlePointerCancel(event); }
+function handlePointerDown(event: PointerEvent): void {
+    if (event.button === 0 && store.activeTool === 'cursor') {
+        selectionPointerId = event.pointerId;
+        selectionStartX = event.clientX;
+        selectionStartY = event.clientY;
+        selectionMoved = false;
+    }
+    drawing.handlePointerDown(event);
+    overlayDrawing.handlePointerDown(event);
+}
+
+function handlePointerMove(event: PointerEvent): void {
+    if (event.pointerId === selectionPointerId
+        && Math.hypot(event.clientX - selectionStartX, event.clientY - selectionStartY) > 5) {
+        selectionMoved = true;
+    }
+    drawing.handlePointerMove(event);
+    overlayDrawing.handlePointerMove(event);
+}
+
+function handlePointerUp(event: PointerEvent): void {
+    drawing.handlePointerUp(event);
+    overlayDrawing.handlePointerUp(event);
+    if (event.pointerId !== selectionPointerId) return;
+    selectionPointerId = null;
+    if (selectionMoved || store.activeTool !== 'cursor') return;
+    const pick = pickTerrain(event.clientX, event.clientY);
+    const branch = projectStore.activeBranch;
+    if (!pick || !branch) return;
+    const ownership = replayTerritoryOwnershipAtCursor(
+        projectStore.project.countries,
+        branch.events,
+        projectStore.currentDate,
+        projectStore.currentEventId,
+    );
+    const ownerId = territoryOwnerAtPoint(ownership, pick);
+    if (!ownerId || ownerId === UNCLAIMED_COUNTRY_ID) countrySelectionStore.clearSelection();
+    else {
+        countrySelectionStore.selectCountry(ownerId);
+        store.openRightPanelTab('inspector');
+    }
+}
+
+function handlePointerCancel(event: PointerEvent): void {
+    if (event.pointerId === selectionPointerId) selectionPointerId = null;
+    drawing.handlePointerCancel(event);
+    overlayDrawing.handlePointerCancel(event);
+}
 </script>
 
 <style scoped>
