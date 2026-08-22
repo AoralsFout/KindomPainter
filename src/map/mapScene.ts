@@ -23,6 +23,7 @@ import {
 import { createTerrainGeometry, createTerrainWorldHeightSampler } from './terrainSurface';
 import { TerritoryStrokeLayer } from './territoryStrokeLayer';
 import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrainPicker';
+import { CountryLabelLayer, type CountryLabelLayerInput } from './countryLabelLayer';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -52,6 +53,7 @@ export class MapScene {
     private readonly territoryOwnershipLayer: TerritoryOwnershipLayer;
     private readonly territoryPreviewLayer: TerritoryPreviewLayer;
     private readonly territoryStrokeLayer: TerritoryStrokeLayer;
+    private readonly countryLabelLayer: CountryLabelLayer;
     private readonly waterGeometry: THREE.PlaneGeometry;
     private readonly waterMaterial: THREE.MeshStandardMaterial;
     private readonly skyTexture: THREE.CanvasTexture;
@@ -102,6 +104,8 @@ export class MapScene {
         this.scene.add(this.territoryPreviewLayer.group);
         this.territoryStrokeLayer = new TerritoryStrokeLayer(this.terrainWorldHeight);
         this.scene.add(this.territoryStrokeLayer.line);
+        this.countryLabelLayer = new CountryLabelLayer(this.terrainWorldHeight);
+        this.scene.add(this.countryLabelLayer.group);
 
         if (terrainPickDebugAvailable) {
             this.terrainPickMarkerGeometry = new THREE.SphereGeometry(0.035, 12, 8);
@@ -154,6 +158,7 @@ export class MapScene {
         this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
         this.territoryOwnershipLayer.reproject(this.terrainWorldHeight);
         this.territoryStrokeLayer.reproject(this.terrainWorldHeight);
+        this.countryLabelLayer.reproject(this.terrainWorldHeight);
         this.clearTerrainPickDebug();
         previousGeometry.dispose();
     }
@@ -164,10 +169,15 @@ export class MapScene {
         else this.territoryPreviewLayer.clear();
     }
 
-    setTerritoryOwnership(input: TerritoryOwnershipLayerInput | null): void {
+    setTerritoryOwnership(input: (TerritoryOwnershipLayerInput & CountryLabelLayerInput) | null): void {
         if (this.disposed) return;
-        if (input) this.territoryOwnershipLayer.show(input);
-        else this.territoryOwnershipLayer.clear();
+        if (input) {
+            this.territoryOwnershipLayer.show(input);
+            this.countryLabelLayer.show(input);
+        } else {
+            this.territoryOwnershipLayer.clear();
+            this.countryLabelLayer.clear();
+        }
     }
 
     setPanEnabled(enabled: boolean): void {
@@ -224,6 +234,7 @@ export class MapScene {
         this.territoryOwnershipLayer.dispose();
         this.territoryPreviewLayer.dispose();
         this.territoryStrokeLayer.dispose();
+        this.countryLabelLayer.dispose();
         this.terrain.geometry.dispose();
         this.terrainMaterial.dispose();
         this.terrainPickMarkerGeometry?.dispose();

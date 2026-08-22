@@ -90,7 +90,7 @@ export function useMapScene(
         return {
             ownership,
             landBits: derivedData.landMask.bits,
-            countries: project.value.countries.map(({ id, color }) => ({ id, color })),
+            countries: project.value.countries.map(({ id, name, color }) => ({ id, name, color })),
         };
     });
     let mapScene: MapScene | null = null;
