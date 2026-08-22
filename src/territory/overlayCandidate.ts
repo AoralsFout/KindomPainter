@@ -1,4 +1,5 @@
 import type { EntityId, NormalizedPoint } from '@/domain/model';
+import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import { encodeTerritoryCellSet } from './cellSet';
 import { findTerritoryEnclosure } from './enclosure';
 import type { TerritoryLandMask } from './landMask';
@@ -9,6 +10,7 @@ import {
     type TerritoryOverlaySourceInvalidReason,
 } from './overlaySource';
 import { prepareTerritoryStroke } from './stroke';
+import { findSourcePathEnclosure } from './sourcePathEnclosure';
 
 export interface AffectedTerritoryOwner {
     readonly countryId: EntityId;
@@ -72,24 +74,47 @@ export function calculateTerritoryOverlayCandidate(input: {
         end: prepared.simplifiedPoints.at(-1)!,
     });
     if (source.status === 'invalid') return invalid(source.reason);
-    const enclosure = findTerritoryEnclosure({
+    const standardEnclosure = findTerritoryEnclosure({
         landMask: input.landMask,
         sourceComponent: source.sourceComponent,
         barrier: prepared.barrier,
         startCellIndex: source.startCellIndex,
         endCellIndex: source.endCellIndex,
     });
-    if (enclosure.status === 'invalid') {
-        if (enclosure.reason === 'stroke-does-not-leave-source-component'
-            || enclosure.reason === 'no-enclosed-territory') {
-            return invalid(enclosure.reason);
+    let cells: Uint32Array;
+    let previewBits: Uint8Array;
+    let landCellCount = 0;
+    let waterCellCount = 0;
+    if (standardEnclosure.status === 'valid') {
+        cells = standardEnclosure.cells;
+        previewBits = standardEnclosure.bits;
+        landCellCount = standardEnclosure.interiorLandCellCount + standardEnclosure.boundaryLandCellCount;
+        waterCellCount = standardEnclosure.interiorWaterCellCount + standardEnclosure.boundaryWaterCellCount;
+    } else if (input.targetCountryId === UNCLAIMED_COUNTRY_ID
+        && standardEnclosure.reason === 'no-enclosed-territory') {
+        const sourcePathEnclosure = findSourcePathEnclosure({
+            sourceComponent: source.sourceComponent,
+            barrier: prepared.barrier,
+            startCellIndex: source.startCellIndex,
+            endCellIndex: source.endCellIndex,
+        });
+        if (sourcePathEnclosure.status === 'invalid') return invalid(sourcePathEnclosure.reason);
+        cells = sourcePathEnclosure.cells;
+        previewBits = sourcePathEnclosure.bits;
+        for (const cellIndex of cells) {
+            const isLand = (input.landMask.bits[cellIndex >>> 3]! & (1 << (cellIndex & 7))) !== 0;
+            if (isLand) landCellCount++;
+            else waterCellCount++;
         }
-        throw new Error(`领土覆盖候选内部状态不一致：${enclosure.reason}`);
+    } else {
+        if (standardEnclosure.reason === 'stroke-does-not-leave-source-component'
+            || standardEnclosure.reason === 'no-enclosed-territory') return invalid(standardEnclosure.reason);
+        throw new Error(`领土覆盖候选内部状态不一致：${standardEnclosure.reason}`);
     }
 
     const targetOwnerIndex = source.ownerIndex;
     const affectedCountByOwner = new Map<number, number>();
-    for (const cellIndex of enclosure.cells) {
+    for (const cellIndex of cells) {
         const previousOwnerIndex = input.ownership.ownerIndexByCell[cellIndex]!;
         if (previousOwnerIndex === targetOwnerIndex) continue;
         affectedCountByOwner.set(
@@ -104,17 +129,14 @@ export function calculateTerritoryOverlayCandidate(input: {
         }))
         .sort((left, right) => right.cellCount - left.cellCount
             || left.countryId.localeCompare(right.countryId));
-    const landCellCount = enclosure.interiorLandCellCount + enclosure.boundaryLandCellCount;
-    const waterCellCount = enclosure.interiorWaterCellCount + enclosure.boundaryWaterCellCount;
-
     return Object.freeze({
         status: 'valid',
         targetCountryId: input.targetCountryId,
         sourceComponentId: source.componentId,
         stroke: Object.freeze(prepared.simplifiedPoints.map((point) => Object.freeze({ ...point }))),
-        cells: enclosure.cells,
-        affectedCells: encodeTerritoryCellSet(enclosure.cells),
-        previewBits: enclosure.bits,
+        cells,
+        affectedCells: encodeTerritoryCellSet(cells),
+        previewBits,
         landCellCount,
         waterCellCount,
         affectedOwners: Object.freeze(affectedOwners),
