@@ -9,11 +9,13 @@ import TerritoryOverlayDialog from '@/components/home/TerritoryOverlayDialog.vue
 import TimelineBar from '@/components/home/TimelineBar.vue';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 import { useTimelineKeyboard } from '@/composables/useTimelineKeyboard';
+import { useToolKeyboard } from '@/composables/useToolKeyboard';
 import { useEditorStore } from '@/stores/editor';
 import { storeToRefs } from 'pinia';
 
 useTerritoryDerivedStore().start();
 useTimelineKeyboard();
+useToolKeyboard();
 const editorStore = useEditorStore();
 const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
 </script>

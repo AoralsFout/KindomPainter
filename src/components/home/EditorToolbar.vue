@@ -2,33 +2,15 @@
 import { storeToRefs } from 'pinia';
 import { TOOL_LIST, type ToolId } from '@/types/editor';
 import { useEditorStore } from '@/stores/editor';
-import { useCountryCreationStore } from '@/stores/countryCreation';
 import ToolIcon from './ToolIcon.vue';
-import { useCountrySelectionStore } from '@/stores/countrySelection';
-import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
+import { useToolSelection } from '@/composables/useToolSelection';
 
 const store = useEditorStore();
-const countryCreationStore = useCountryCreationStore();
-const countrySelectionStore = useCountrySelectionStore();
-const overlayStore = useTerritoryOverlayStore();
 const { activeTool } = storeToRefs(store);
-
-function selectTool(tool: ToolId): void {
-    if (tool === 'country') {
-        store.selectTool(tool);
-        if (countrySelectionStore.selectedCountryId) {
-            countryCreationStore.cancelCreation();
-            overlayStore.beginOverlay(countrySelectionStore.selectedCountryId);
-        } else {
-            overlayStore.cancelOverlay();
-            countryCreationStore.beginNaming();
-        }
-        return;
-    }
-    countryCreationStore.cancelCreation();
-    overlayStore.cancelOverlay();
-    store.selectTool(tool);
-}
+const selectTool = useToolSelection();
+const shortcuts: Readonly<Record<ToolId, string>> = Object.freeze({
+    cursor: 'Z', country: 'X', facility: 'C', path: 'V', arrow: 'B',
+});
 </script>
 
 <template>
@@ -39,13 +21,13 @@ function selectTool(tool: ToolId): void {
                 :key="tool.id"
                 class="tool-item"
                 :class="{ active: activeTool === tool.id }"
-                :title="tool.hint"
+                :title="`${tool.hint}（${shortcuts[tool.id]}）`"
                 @click="selectTool(tool.id)"
             >
                 <span class="tool-item-icon">
                     <ToolIcon :tool="tool.id" />
                 </span>
-                <span class="tool-item-title">{{ tool.label }}</span>
+                <span class="tool-item-title">{{ tool.label }} · {{ shortcuts[tool.id] }}</span>
             </button>
         </div>
     </nav>
