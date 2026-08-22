@@ -1,7 +1,7 @@
 import type { Country, EntityId, TimelineEvent, WorldDate } from '@/domain/model';
 import { sortTimelineEvents } from '@/domain/timeline';
 import { TERRITORY_GRID_CELL_COUNT } from './gridConfig';
-import { replayTerritoryOwnership } from './ownershipReplay';
+import { replayTerritoryOwnershipAtCursor } from './ownershipReplay';
 
 export interface CountryTerritorySummary {
     readonly countryId: EntityId;
@@ -34,11 +34,12 @@ export function summarizeCountryTerritories(
     visibleEvents: readonly TimelineEvent[],
     date: WorldDate,
     landBits: Uint8Array,
+    eventId: EntityId | null = null,
 ): readonly CountryTerritorySummary[] {
     if (landBits.length !== Math.ceil(TERRITORY_GRID_CELL_COUNT / 8)) {
         throw new RangeError('国家面积统计的陆地位图必须匹配固定领土格网');
     }
-    const ownership = replayTerritoryOwnership(countries, visibleEvents, date);
+    const ownership = replayTerritoryOwnershipAtCursor(countries, visibleEvents, date, eventId);
     const landCounts = new Uint32Array(ownership.ownerIds.length);
     const waterCounts = new Uint32Array(ownership.ownerIds.length);
     for (let cellIndex = 0; cellIndex < ownership.cellCount; cellIndex++) {

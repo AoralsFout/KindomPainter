@@ -119,4 +119,31 @@ describe('project store', () => {
         expect(store.project.countries[0]).not.toHaveProperty('archived');
         expect(store.activeBranchId).toBe('branch:root');
     });
+
+    it('jumps and steps through same-year events with an exact session cursor', () => {
+        const store = useProjectStore();
+        const makeEvent = (id: string, year: number, order: number) => ({
+            id, at: { year }, order, title: id, tags: [], relatedCountryIds: [], changes: [],
+        });
+        store.replaceProject(makeEmptyProjectFixture({
+            branches: [{ id: 'branch:root', name: '主世界线', events: [
+                makeEvent('event:second', 10, 1),
+                makeEvent('event:first', 10, 0),
+                makeEvent('event:later', 20, 0),
+            ] }],
+        }));
+        store.setCurrentDate({ year: 9 });
+
+        expect(store.stepTimeline(1)?.id).toBe('event:first');
+        expect(store.currentDate).toEqual({ year: 10 });
+        expect(store.currentEventId).toBe('event:first');
+        expect(store.stepTimeline(1)?.id).toBe('event:second');
+        expect(store.stepTimeline(1)?.id).toBe('event:later');
+        expect(store.stepTimeline(-1)?.id).toBe('event:second');
+
+        store.setCurrentDate({ year: 10 });
+        expect(store.currentEventId).toBeNull();
+        expect(store.stepTimeline(-1)?.id).toBe('event:second');
+        expect(() => store.jumpToEvent('event:missing')).toThrow('不存在');
+    });
 });

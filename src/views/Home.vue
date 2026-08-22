@@ -6,6 +6,7 @@ import RightPanel from '@/components/home/RightPanel.vue';
 import EditorToolbar from '@/components/home/EditorToolbar.vue';
 import CountryCreationDialog from '@/components/home/CountryCreationDialog.vue';
 import TerritoryOverlayDialog from '@/components/home/TerritoryOverlayDialog.vue';
+import TimelineBar from '@/components/home/TimelineBar.vue';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 
 useTerritoryDerivedStore().start();
@@ -29,6 +30,7 @@ useTerritoryDerivedStore().start();
 
         <CountryCreationDialog />
         <TerritoryOverlayDialog />
+        <TimelineBar />
     </div>
 </template>
 

@@ -4,7 +4,7 @@ import { validateWorldProject, WorldProjectCodecError } from '@/domain/codec';
 import type { EntityId, TimelineEvent, WorldDate, WorldProject } from '@/domain/model';
 import { createEmptyWorldProject, type CreateWorldProjectInput } from '@/domain/project';
 import type { TerrainConfig } from '@/domain/terrain';
-import { isValidWorldDate } from '@/domain/timeline';
+import { isValidWorldDate, sortTimelineEvents } from '@/domain/timeline';
 import {
     appendCountryFoundation,
     type AppendCountryFoundationInput,
@@ -21,6 +21,8 @@ export const useProjectStore = defineStore('project', () => {
     const project = ref<WorldProject>(createEmptyWorldProject());
     const activeBranchId = ref<EntityId>(project.value.rootBranchId);
     const currentDate = ref<WorldDate>({ year: 0 });
+    /** null 表示当前年份末；非空表示精确停在同年某事件之后。 */
+    const currentEventId = ref<EntityId | null>(null);
 
     const rootBranch = computed(() => (
         project.value.branches.find((branch) => branch.id === project.value.rootBranchId)
@@ -44,6 +46,7 @@ export const useProjectStore = defineStore('project', () => {
         project.value = nextProject;
         activeBranchId.value = nextProject.rootBranchId;
         currentDate.value = { year: 0 };
+        currentEventId.value = null;
     }
 
     function createNewProject(input: CreateWorldProjectInput = {}): void {
@@ -67,11 +70,45 @@ export const useProjectStore = defineStore('project', () => {
         const branchExists = project.value.branches.some((branch) => branch.id === branchId);
         if (!branchExists) throw new Error(`分支不存在：${branchId}`);
         activeBranchId.value = branchId;
+        currentEventId.value = null;
     }
 
     function setCurrentDate(date: WorldDate): void {
         if (!isValidWorldDate(date)) throw new Error('年份必须是安全整数');
         currentDate.value = { ...date };
+        currentEventId.value = null;
+    }
+
+    function jumpToEvent(eventId: EntityId): void {
+        const event = activeBranch.value?.events.find((item) => item.id === eventId);
+        if (!event) throw new Error(`当前世界线不存在事件：${eventId}`);
+        currentDate.value = { ...event.at };
+        currentEventId.value = event.id;
+    }
+
+    function stepTimeline(direction: -1 | 1): TimelineEvent | null {
+        const events = sortTimelineEvents(activeBranch.value?.events ?? []);
+        if (events.length === 0) return null;
+        let targetIndex: number;
+        if (currentEventId.value) {
+            const currentIndex = events.findIndex((event) => event.id === currentEventId.value);
+            if (currentIndex < 0) throw new Error(`当前事件游标已失效：${currentEventId.value}`);
+            targetIndex = currentIndex + direction;
+        } else if (direction < 0) {
+            targetIndex = -1;
+            for (let index = events.length - 1; index >= 0; index--) {
+                if (events[index]!.at.year <= currentDate.value.year) {
+                    targetIndex = index;
+                    break;
+                }
+            }
+        } else {
+            targetIndex = events.findIndex((event) => event.at.year > currentDate.value.year);
+        }
+        if (targetIndex < 0 || targetIndex >= events.length) return null;
+        const target = events[targetIndex]!;
+        jumpToEvent(target.id);
+        return target;
     }
 
     function commitCountryFoundation(
@@ -112,6 +149,7 @@ export const useProjectStore = defineStore('project', () => {
         project,
         activeBranchId,
         currentDate,
+        currentEventId,
         rootBranch,
         activeBranch,
         replaceProject,
@@ -119,6 +157,8 @@ export const useProjectStore = defineStore('project', () => {
         replaceTerrainConfig,
         selectBranch,
         setCurrentDate,
+        jumpToEvent,
+        stepTimeline,
         commitCountryFoundation,
         replaceCountryDetails,
         setCountryArchiveStatus,

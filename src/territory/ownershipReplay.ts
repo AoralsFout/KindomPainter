@@ -55,6 +55,17 @@ export function replayTerritoryOwnershipAtEvent(
     return replayTerritoryOwnership(countries, sorted.slice(0, targetIndex + 1), target.at);
 }
 
+export function replayTerritoryOwnershipAtCursor(
+    countries: readonly Country[],
+    visibleEvents: readonly TimelineEvent[],
+    date: WorldDate,
+    eventId: string | null,
+): TerritoryOwnershipGrid {
+    return eventId
+        ? replayTerritoryOwnershipAtEvent(countries, visibleEvents, eventId)
+        : replayTerritoryOwnership(countries, visibleEvents, date);
+}
+
 export interface TerritoryEventDelta {
     readonly eventId: string;
     readonly changedCells: Uint32Array;

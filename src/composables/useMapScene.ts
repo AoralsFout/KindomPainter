@@ -11,7 +11,7 @@ import { TerrainRebuildScheduler } from '@/map/terrainRebuildScheduler';
 import { resolveTerrainPickDebugEnabled } from '@/map/terrainPickDebug';
 import type { TerrainPickResult } from '@/map/terrainPicker';
 import type { NormalizedPoint } from '@/domain/model';
-import { replayTerritoryOwnership } from '@/territory/ownershipReplay';
+import { replayTerritoryOwnershipAtCursor } from '@/territory/ownershipReplay';
 
 export interface MapSceneBindings {
     terrainPickDebugAvailable: boolean;
@@ -36,7 +36,7 @@ export function useMapScene(
         terrainPickDebugEnabled: requestedTerrainPickDebug,
     } = storeToRefs(editorStore);
     const { effectiveTerrain, isPreviewing } = storeToRefs(terrainSettingsStore);
-    const { project, activeBranch, currentDate } = storeToRefs(projectStore);
+    const { project, activeBranch, currentDate, currentEventId } = storeToRefs(projectStore);
     const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
         territoryDerivedStore,
     );
@@ -71,10 +71,11 @@ export function useMapScene(
             || project.value.countries.length === 0) {
             return null;
         }
-        const ownership = replayTerritoryOwnership(
+        const ownership = replayTerritoryOwnershipAtCursor(
             project.value.countries,
             branch.events,
             currentDate.value,
+            currentEventId.value,
         );
         if (!ownership.ownerIndexByCell.some((ownerIndex) => ownerIndex !== 0)) return null;
         return {
