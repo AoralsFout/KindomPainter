@@ -55,10 +55,9 @@ export function timelineEditingBounds(
 ): { readonly minimumYear: number; readonly maximumYear: number } {
     if (!Number.isSafeInteger(windowYears) || windowYears <= 0) throw new RangeError('时间线编辑窗口必须是正安全整数');
     const years = events.map((event) => event.at.year);
-    const earliest = years.length ? Math.min(...years) : 0;
     const latest = years.length ? Math.max(...years) : 0;
     return Object.freeze({
-        minimumYear: Math.min(0, current.year, earliest - windowYears),
-        maximumYear: Math.max(windowYears, current.year, latest + windowYears),
+        minimumYear: 0,
+        maximumYear: Math.max(windowYears, current.year + windowYears, latest + windowYears),
     });
 }

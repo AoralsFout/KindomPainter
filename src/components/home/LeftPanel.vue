@@ -7,16 +7,18 @@ import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useCountrySelectionStore } from '@/stores/countrySelection';
 import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
+import { sortTimelineEvents } from '@/domain/timeline';
 
 const editorStore = useEditorStore();
 const projectStore = useProjectStore();
 const countryCreationStore = useCountryCreationStore();
 const countrySelectionStore = useCountrySelectionStore();
 const overlayStore = useTerritoryOverlayStore();
-const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
+const { project, activeBranchId, activeBranch, currentDate, currentEventId } = storeToRefs(projectStore);
 const { selectedCountryId } = storeToRefs(countrySelectionStore);
 const activeCountries = computed(() => project.value.countries.filter((country) => !country.archived));
 const archivedCountries = computed(() => project.value.countries.filter((country) => country.archived));
+const timelineEvents = computed(() => sortTimelineEvents(activeBranch.value?.events ?? []));
 
 function beginCountryCreation(): void {
     overlayStore.cancelOverlay();
@@ -36,6 +38,11 @@ function selectCountry(countryId: string): void {
     countrySelectionStore.selectCountry(countryId);
     editorStore.selectTool('cursor');
     editorStore.openRightPanelTab('inspector');
+}
+
+function jumpToEvent(eventId: string): void {
+    projectStore.pauseTimeline();
+    projectStore.jumpToEvent(eventId);
 }
 </script>
 
@@ -130,6 +137,22 @@ function selectCountry(countryId: string): void {
                     </button>
                 </details>
             </template>
+        </section>
+
+        <section class="tree-section event-section">
+            <h3>历史事件（{{ timelineEvents.length }}）</h3>
+            <p v-if="timelineEvents.length === 0" class="archived-only-tip">尚无历史事件</p>
+            <button
+                v-for="event in timelineEvents"
+                :key="event.id"
+                type="button"
+                class="tree-item event-item"
+                :class="{ active: event.id === currentEventId }"
+                @click="jumpToEvent(event.id)"
+            >
+                <span class="event-year">{{ Math.max(0, event.at.year) }}</span>
+                <span>{{ event.revision ? `[修订] ${event.title}` : event.title }}</span>
+            </button>
         </section>
     </aside>
 </template>
@@ -281,6 +304,21 @@ function selectCountry(countryId: string): void {
 
 .archived-item.active {
     opacity: 1;
+}
+
+.event-section {
+    padding-top: 0.5vw;
+    border-top: 1px solid rgb(0 0 0 / 8%);
+}
+
+.event-item {
+    grid-template-columns: 2.5vw 1fr;
+}
+
+.event-year {
+    color: #3f6fd8;
+    font-size: 0.64vw;
+    font-variant-numeric: tabular-nums;
 }
 
 .empty-tip.compact {

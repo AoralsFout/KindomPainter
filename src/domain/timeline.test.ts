@@ -78,8 +78,8 @@ describe('timeline event order', () => {
 
 describe('timeline editing bounds', () => {
     it('keeps a rolling future and past window around authored history', () => {
-        expect(timelineEditingBounds([], { year: 0 })).toEqual({ minimumYear: -100, maximumYear: 100 });
+        expect(timelineEditingBounds([], { year: 0 })).toEqual({ minimumYear: 0, maximumYear: 100 });
         expect(timelineEditingBounds([event('event:a', 100, 0)], { year: 100 })).toEqual({ minimumYear: 0, maximumYear: 200 });
-        expect(timelineEditingBounds([event('event:ancient', -800, 0)], { year: -750 })).toEqual({ minimumYear: -900, maximumYear: 100 });
+        expect(timelineEditingBounds([event('event:a', 100, 0)], { year: 200 })).toEqual({ minimumYear: 0, maximumYear: 300 });
     });
 });
