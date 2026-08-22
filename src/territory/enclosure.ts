@@ -21,11 +21,10 @@ export type TerritoryEnclosureInvalidReason =
     | 'end-outside-source-component'
     | 'barrier-misses-start'
     | 'barrier-misses-end'
-    | 'source-component-contains-water'
     | 'source-component-not-connected'
     | 'barrier-not-connected'
     | 'stroke-does-not-leave-source-component'
-    | 'no-enclosed-land';
+    | 'no-enclosed-territory';
 
 export type TerritoryEnclosureResult =
     | {
@@ -36,6 +35,10 @@ export type TerritoryEnclosureResult =
         readonly interiorLandCellCount: number;
         /** 位于画线屏障上的新增陆地单元数。 */
         readonly boundaryLandCellCount: number;
+        /** 不含画线屏障自身的新增水域单元数。 */
+        readonly interiorWaterCellCount: number;
+        /** 位于画线屏障上的新增水域单元数。 */
+        readonly boundaryWaterCellCount: number;
     }
     | {
         readonly status: 'invalid';
@@ -44,13 +47,13 @@ export type TerritoryEnclosureResult =
 
 export type InternalTerritoryEnclosureInvalidReason =
     | 'source-component-empty'
-    | 'source-component-contains-water'
     | 'source-component-not-connected'
     | 'barrier-empty'
     | 'barrier-not-connected'
     | 'stroke-leaves-source-component'
-    | 'no-enclosed-land'
-    | 'encloses-non-source-land';
+    | 'no-enclosed-territory'
+    | 'no-land-in-enclosure'
+    | 'encloses-non-source-territory';
 
 export type InternalTerritoryEnclosureResult =
     | {
@@ -59,6 +62,8 @@ export type InternalTerritoryEnclosureResult =
         readonly bits: Uint8Array;
         readonly interiorLandCellCount: number;
         readonly boundaryLandCellCount: number;
+        readonly interiorWaterCellCount: number;
+        readonly boundaryWaterCellCount: number;
     }
     | {
         readonly status: 'invalid';
@@ -206,10 +211,10 @@ function markExteriorReachable(
 }
 
 /**
- * 用“画线前后从世界边缘可达性的差集”识别本次新闭合的陆地区域。
+ * 用“画线前后从世界边缘可达性的差集”识别本次新闭合的领土区域。
  *
- * 水域参与外界可达性计算但不会进入结果；源区域既有的封闭孔洞在基线中
- * 已不可达，因此不会被一次无关画线静默纳入候选。
+ * 水陆地形都可以拥有归属并进入结果；源区域既有的封闭孔洞在基线中已
+ * 不可达，因此不会被一次无关画线静默纳入候选。
  */
 export function findTerritoryEnclosure(
     input: TerritoryEnclosureInput,
@@ -224,11 +229,6 @@ export function findTerritoryEnclosure(
     }
     if (!hasCell(barrier, startCellIndex)) return invalid('barrier-misses-start');
     if (!hasCell(barrier, endCellIndex)) return invalid('barrier-misses-end');
-    for (let cellIndex = 0; cellIndex < sourceComponent.cellCount; cellIndex++) {
-        if (hasCell(sourceComponent, cellIndex) && !hasCell(landMask, cellIndex)) {
-            return invalid('source-component-contains-water');
-        }
-    }
     if (!isSingleConnectedMask(sourceComponent, startCellIndex)) {
         return invalid('source-component-not-connected');
     }
@@ -259,36 +259,43 @@ export function findTerritoryEnclosure(
     const cells: number[] = [];
     let interiorLandCellCount = 0;
     let boundaryLandCellCount = 0;
+    let interiorWaterCellCount = 0;
+    let boundaryWaterCellCount = 0;
 
     for (let cellIndex = 0; cellIndex < landMask.cellCount; cellIndex++) {
         if (baselineExterior[cellIndex] === 0
             || finalExterior[cellIndex] !== 0
-            || !hasCell(landMask, cellIndex)
             || hasCell(sourceComponent, cellIndex)) continue;
         addBit(bits, cellIndex);
         cells.push(cellIndex);
-        if (hasCell(barrier, cellIndex)) {
-            boundaryLandCellCount++;
-        } else {
-            interiorLandCellCount++;
-        }
+        const isLand = hasCell(landMask, cellIndex);
+        const isBoundary = hasCell(barrier, cellIndex);
+        if (isLand && isBoundary) boundaryLandCellCount++;
+        else if (isLand) interiorLandCellCount++;
+        else if (isBoundary) boundaryWaterCellCount++;
+        else interiorWaterCellCount++;
     }
 
-    if (interiorLandCellCount === 0) return invalid('no-enclosed-land');
+    if (interiorLandCellCount + interiorWaterCellCount === 0) {
+        return invalid('no-enclosed-territory');
+    }
     return Object.freeze({
         status: 'valid',
         cells: Uint32Array.from(cells),
         bits,
         interiorLandCellCount,
         boundaryLandCellCount,
+        interiorWaterCellCount,
+        boundaryWaterCellCount,
     });
 }
 
 /**
  * 在一个无主连通区域内部，用闭合屏障圈出新国家的首次领土。
  *
- * 屏障和全部候选陆地都必须属于同一无主区域；这使该操作可以在任意历史
- * 时点使用，同时不会借“创建国家”覆盖既有国家。
+ * 屏障和全部候选水陆单元都必须属于同一无主区域；这使该操作可以在任意
+ * 历史时点使用，同时不会借“创建国家”覆盖既有国家。建国结果至少需要
+ * 一个陆地单元，防止创建纯海洋国家。
  */
 export function findInternalTerritoryEnclosure(input: {
     readonly landMask: GridCellMask;
@@ -305,9 +312,6 @@ export function findInternalTerritoryEnclosure(input: {
         const barrier = hasCell(closedBarrier, cellIndex);
         if (source && firstSourceCell < 0) firstSourceCell = cellIndex;
         if (barrier && firstBarrierCell < 0) firstBarrierCell = cellIndex;
-        if (source && !hasCell(landMask, cellIndex)) {
-            return invalidInternal('source-component-contains-water');
-        }
         if (barrier && !source) {
             return invalidInternal('stroke-leaves-source-component');
         }
@@ -329,24 +333,37 @@ export function findInternalTerritoryEnclosure(input: {
     const cells: number[] = [];
     let interiorLandCellCount = 0;
     let boundaryLandCellCount = 0;
+    let interiorWaterCellCount = 0;
+    let boundaryWaterCellCount = 0;
 
     for (let cellIndex = 0; cellIndex < landMask.cellCount; cellIndex++) {
-        if (exterior[cellIndex] !== 0 || !hasCell(landMask, cellIndex)) continue;
+        if (exterior[cellIndex] !== 0) continue;
         if (!hasCell(sourceComponent, cellIndex)) {
-            return invalidInternal('encloses-non-source-land');
+            return invalidInternal('encloses-non-source-territory');
         }
         addBit(bits, cellIndex);
         cells.push(cellIndex);
-        if (hasCell(closedBarrier, cellIndex)) boundaryLandCellCount++;
-        else interiorLandCellCount++;
+        const isLand = hasCell(landMask, cellIndex);
+        const isBoundary = hasCell(closedBarrier, cellIndex);
+        if (isLand && isBoundary) boundaryLandCellCount++;
+        else if (isLand) interiorLandCellCount++;
+        else if (isBoundary) boundaryWaterCellCount++;
+        else interiorWaterCellCount++;
     }
 
-    if (interiorLandCellCount === 0) return invalidInternal('no-enclosed-land');
+    if (interiorLandCellCount + interiorWaterCellCount === 0) {
+        return invalidInternal('no-enclosed-territory');
+    }
+    if (interiorLandCellCount + boundaryLandCellCount === 0) {
+        return invalidInternal('no-land-in-enclosure');
+    }
     return Object.freeze({
         status: 'valid',
         cells: Uint32Array.from(cells),
         bits,
         interiorLandCellCount,
         boundaryLandCellCount,
+        interiorWaterCellCount,
+        boundaryWaterCellCount,
     });
 }

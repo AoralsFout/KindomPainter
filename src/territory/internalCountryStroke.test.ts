@@ -11,10 +11,10 @@ import {
 import { territoryCellCenterPoint } from './gridCoordinates';
 import { prepareInternalCountryStroke } from './internalCountryStroke';
 
-const SOURCE_CHARS = new Set(['U', 'R', 'X']);
-const BARRIER_CHARS = new Set(['R', 'r']);
-const WATER_CHARS = new Set(['~', 'W']);
-const EXPECTED_CHARS = new Set(['R', 'X']);
+const SOURCE_CHARS = new Set(['U', 'R', 'X', 'V', 'W', 'Q']);
+const BARRIER_CHARS = new Set(['R', 'r', 'Q']);
+const WATER_CHARS = new Set(['~', 'V', 'W', 'Q']);
+const EXPECTED_CHARS = new Set(['R', 'X', 'W', 'Q']);
 
 function createMask(width: number, height: number, cells: Iterable<number>): GridCellMask {
     const cellCount = width * height;
@@ -30,8 +30,10 @@ function parseFixture(rowsFromTop: readonly string[]): {
     sourceComponent: GridCellMask;
     closedBarrier: GridCellMask;
     expectedCells: number[];
-    expectedInteriorCount: number;
-    expectedBoundaryCount: number;
+    expectedInteriorLandCount: number;
+    expectedBoundaryLandCount: number;
+    expectedInteriorWaterCount: number;
+    expectedBoundaryWaterCount: number;
 } {
     const height = rowsFromTop.length;
     const width = rowsFromTop[0]!.length;
@@ -40,8 +42,10 @@ function parseFixture(rowsFromTop: readonly string[]): {
     const source: number[] = [];
     const barrier: number[] = [];
     const expectedCells: number[] = [];
-    let expectedInteriorCount = 0;
-    let expectedBoundaryCount = 0;
+    let expectedInteriorLandCount = 0;
+    let expectedBoundaryLandCount = 0;
+    let expectedInteriorWaterCount = 0;
+    let expectedBoundaryWaterCount = 0;
 
     for (let topRow = 0; topRow < height; topRow++) {
         const row = height - 1 - topRow;
@@ -53,8 +57,12 @@ function parseFixture(rowsFromTop: readonly string[]): {
             if (BARRIER_CHARS.has(character)) barrier.push(cellIndex);
             if (EXPECTED_CHARS.has(character)) {
                 expectedCells.push(cellIndex);
-                if (character === 'R') expectedBoundaryCount++;
-                else expectedInteriorCount++;
+                const isLand = !WATER_CHARS.has(character);
+                const isBoundary = BARRIER_CHARS.has(character);
+                if (isLand && isBoundary) expectedBoundaryLandCount++;
+                else if (isLand) expectedInteriorLandCount++;
+                else if (isBoundary) expectedBoundaryWaterCount++;
+                else expectedInteriorWaterCount++;
             }
         }
     }
@@ -64,8 +72,10 @@ function parseFixture(rowsFromTop: readonly string[]): {
         sourceComponent: createMask(width, height, source),
         closedBarrier: createMask(width, height, barrier),
         expectedCells,
-        expectedInteriorCount,
-        expectedBoundaryCount,
+        expectedInteriorLandCount,
+        expectedBoundaryLandCount,
+        expectedInteriorWaterCount,
+        expectedBoundaryWaterCount,
     };
 }
 
@@ -81,6 +91,10 @@ const validFixtures = [
     {
         name: '新国家内部保留湖泊',
         rows: ['UUUUUUU', 'URRRRRU', 'URXWXRU', 'URXXXRU', 'URRRRRU', 'UUUUUUU'],
+    },
+    {
+        name: '新国家边界可以跨越水域',
+        rows: ['UUUUUUU', 'URRQQRU', 'URXWWRU', 'URXXXRU', 'URRRRRU', 'UUUUUUU'],
     },
     {
         name: '无主岛屿内部建国',
@@ -112,15 +126,17 @@ describe('internal unclaimed territory enclosure fixtures', () => {
         expect(result.status).toBe('valid');
         if (result.status !== 'valid') return;
         expect([...result.cells]).toEqual(fixture.expectedCells);
-        expect(result.interiorLandCellCount).toBe(fixture.expectedInteriorCount);
-        expect(result.boundaryLandCellCount).toBe(fixture.expectedBoundaryCount);
+        expect(result.interiorLandCellCount).toBe(fixture.expectedInteriorLandCount);
+        expect(result.boundaryLandCellCount).toBe(fixture.expectedBoundaryLandCount);
+        expect(result.interiorWaterCellCount).toBe(fixture.expectedInteriorWaterCount);
+        expect(result.boundaryWaterCellCount).toBe(fixture.expectedBoundaryWaterCount);
     });
 
     it('rejects a loop that encloses an existing country', () => {
         const fixture = parseFixture(['UUUUU', 'URRRU', 'URCRU', 'URRRU', 'UUUUU']);
         expect(findInternalTerritoryEnclosure(fixture)).toEqual({
             status: 'invalid',
-            reason: 'encloses-non-source-land',
+            reason: 'encloses-non-source-territory',
         });
     });
 
@@ -138,13 +154,27 @@ describe('internal unclaimed territory enclosure fixtures', () => {
             'URRRU',
             'UUUUU',
             'UUUUU',
-        ]))).toEqual({ status: 'invalid', reason: 'no-enclosed-land' });
+        ]))).toEqual({ status: 'invalid', reason: 'no-enclosed-territory' });
         expect(findInternalTerritoryEnclosure(parseFixture([
             'UUUUU',
             'URURU',
             'UUUUU',
             'UUUUU',
         ]))).toEqual({ status: 'invalid', reason: 'barrier-not-connected' });
+    });
+
+    it('rejects a pure-water founding territory even when the loop is closed', () => {
+        const fixture = parseFixture([
+            'VVVVV',
+            'VQQQV',
+            'VQWQV',
+            'VQQQV',
+            'VVVVV',
+        ]);
+        expect(findInternalTerritoryEnclosure(fixture)).toEqual({
+            status: 'invalid',
+            reason: 'no-land-in-enclosure',
+        });
     });
 });
 
@@ -221,5 +251,7 @@ describe('internal country stroke preparation', () => {
         if (result.status !== 'valid') return;
         expect(result.interiorLandCellCount).toBeGreaterThan(3_000);
         expect(result.boundaryLandCellCount).toBeGreaterThan(200);
+        expect(result.interiorWaterCellCount).toBe(0);
+        expect(result.boundaryWaterCellCount).toBe(0);
     });
 });

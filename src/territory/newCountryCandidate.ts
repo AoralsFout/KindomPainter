@@ -161,11 +161,12 @@ export function calculateNewCountryCandidate(
         closedBarrier: prepared.closedBarrier,
     });
     if (enclosure.status === 'invalid') {
-        if (enclosure.reason === 'no-enclosed-land'
-            || enclosure.reason === 'stroke-leaves-source-component'
-            || enclosure.reason === 'encloses-non-source-land') {
-            return invalid(enclosure.reason);
+        if (enclosure.reason === 'no-enclosed-territory'
+            || enclosure.reason === 'no-land-in-enclosure') return invalid('no-enclosed-land');
+        if (enclosure.reason === 'encloses-non-source-territory') {
+            return invalid('encloses-non-source-land');
         }
+        if (enclosure.reason === 'stroke-leaves-source-component') return invalid(enclosure.reason);
         throw new Error(`新国家候选内部状态不一致：${enclosure.reason}`);
     }
 

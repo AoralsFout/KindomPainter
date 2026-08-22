@@ -12,7 +12,7 @@ export interface TerritoryOwnershipGrid {
     readonly width: typeof TERRITORY_GRID_WIDTH;
     readonly height: typeof TERRITORY_GRID_HEIGHT;
     readonly cellCount: typeof TERRITORY_GRID_CELL_COUNT;
-    /** 索引 0 永远对应无主之地；水域单元的所有权值由陆地掩码忽略。 */
+    /** 索引 0 永远对应无主之地；水陆单元都使用同一套所有权索引。 */
     readonly ownerIds: readonly EntityId[];
     readonly ownerIndexByCell: Uint32Array;
 }

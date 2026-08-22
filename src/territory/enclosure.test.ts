@@ -12,7 +12,7 @@ import {
 const SOURCE_CHARS = new Set(['S', 'P', 'Q', 'T']);
 const BARRIER_CHARS = new Set(['B', 'b', 'P', 'Q', 'T']);
 const WATER_CHARS = new Set(['~', 'W', 'b']);
-const EXPECTED_CHARS = new Set(['B', 'X']);
+const EXPECTED_CHARS = new Set(['B', 'X', 'W', 'b']);
 
 function createMask(width: number, height: number, cells: Iterable<number>): GridCellMask {
     const cellCount = width * height;
@@ -34,8 +34,10 @@ function parseFixture(rowsFromTop: readonly string[]): {
     startCellIndex: number;
     endCellIndex: number;
     expectedCells: number[];
-    expectedInteriorCount: number;
-    expectedBoundaryCount: number;
+    expectedInteriorLandCount: number;
+    expectedBoundaryLandCount: number;
+    expectedInteriorWaterCount: number;
+    expectedBoundaryWaterCount: number;
 } {
     const height = rowsFromTop.length;
     const width = rowsFromTop[0]!.length;
@@ -46,8 +48,10 @@ function parseFixture(rowsFromTop: readonly string[]): {
     const expectedCells: number[] = [];
     let startCellIndex = -1;
     let endCellIndex = -1;
-    let expectedInteriorCount = 0;
-    let expectedBoundaryCount = 0;
+    let expectedInteriorLandCount = 0;
+    let expectedBoundaryLandCount = 0;
+    let expectedInteriorWaterCount = 0;
+    let expectedBoundaryWaterCount = 0;
 
     for (let topRow = 0; topRow < height; topRow++) {
         const row = height - 1 - topRow;
@@ -59,8 +63,12 @@ function parseFixture(rowsFromTop: readonly string[]): {
             if (BARRIER_CHARS.has(character)) barrier.push(cellIndex);
             if (EXPECTED_CHARS.has(character)) {
                 expectedCells.push(cellIndex);
-                if (character === 'B') expectedBoundaryCount++;
-                else expectedInteriorCount++;
+                const isLand = !WATER_CHARS.has(character);
+                const isBoundary = BARRIER_CHARS.has(character);
+                if (isLand && isBoundary) expectedBoundaryLandCount++;
+                else if (isLand) expectedInteriorLandCount++;
+                else if (isBoundary) expectedBoundaryWaterCount++;
+                else expectedInteriorWaterCount++;
             }
             if (character === 'P') startCellIndex = cellIndex;
             if (character === 'Q') endCellIndex = cellIndex;
@@ -76,8 +84,10 @@ function parseFixture(rowsFromTop: readonly string[]): {
         startCellIndex,
         endCellIndex,
         expectedCells,
-        expectedInteriorCount,
-        expectedBoundaryCount,
+        expectedInteriorLandCount,
+        expectedBoundaryLandCount,
+        expectedInteriorWaterCount,
+        expectedBoundaryWaterCount,
     };
 }
 
@@ -147,11 +157,22 @@ const validFixtures = [
         ],
     },
     {
-        name: '闭合区中的水域被排除',
+        name: '闭合区中的湖泊一并纳入领土',
         rows: [
             '.........',
             '..BBBBB..',
             '..BXWXB..',
+            '..PSSSQ..',
+            '..SSSSS..',
+            '.........',
+        ],
+    },
+    {
+        name: '既有国家可以向纯水域扩张',
+        rows: [
+            '.........',
+            '..bbbbb..',
+            '..bWWWb..',
             '..PSSSQ..',
             '..SSSSS..',
             '.........',
@@ -191,8 +212,10 @@ describe('connected territory boundary completion fixtures', () => {
         expect(result.status).toBe('valid');
         if (result.status !== 'valid') return;
         expect([...result.cells]).toEqual(fixture.expectedCells);
-        expect(result.interiorLandCellCount).toBe(fixture.expectedInteriorCount);
-        expect(result.boundaryLandCellCount).toBe(fixture.expectedBoundaryCount);
+        expect(result.interiorLandCellCount).toBe(fixture.expectedInteriorLandCount);
+        expect(result.boundaryLandCellCount).toBe(fixture.expectedBoundaryLandCount);
+        expect(result.interiorWaterCellCount).toBe(fixture.expectedInteriorWaterCount);
+        expect(result.boundaryWaterCellCount).toBe(fixture.expectedBoundaryWaterCount);
         for (const cellIndex of result.cells) {
             expect(result.bits[cellIndex >>> 3]! & (1 << (cellIndex & 7))).not.toBe(0);
         }
@@ -205,14 +228,9 @@ describe('connected territory boundary completion fixtures', () => {
             rows: ['.....', '.SSS.', '.PTQ.', '.SSS.', '.....'],
         },
         {
-            name: '紧贴边界但没有围出内部陆地',
-            reason: 'no-enclosed-land',
+            name: '紧贴边界但没有围出内部单元',
+            reason: 'no-enclosed-territory',
             rows: ['.......', '..BBB..', '..PSQ..', '..SSS..', '.......'],
-        },
-        {
-            name: '只围出水域',
-            reason: 'no-enclosed-land',
-            rows: ['.......', '..BBB..', '..BWB..', '..PSQ..', '..SSS..', '.......'],
         },
         {
             name: '屏障含断开的杂散单元',
@@ -242,17 +260,18 @@ describe('connected territory boundary completion fixtures', () => {
         })).toThrow(RangeError);
     });
 
-    it('rejects a source component that contains water', () => {
+    it('accepts an existing source component that contains owned water', () => {
         const fixture = parseFixture(validFixtures[0].rows);
         const landBits = fixture.landMask.bits.slice();
         const sourceCell = fixture.startCellIndex;
         const byteIndex = sourceCell >>> 3;
         landBits[byteIndex] = landBits[byteIndex]! & ~(1 << (sourceCell & 7));
 
-        expect(findTerritoryEnclosure({
+        const result = findTerritoryEnclosure({
             ...fixture,
             landMask: { ...fixture.landMask, bits: landBits },
-        })).toEqual({ status: 'invalid', reason: 'source-component-contains-water' });
+        });
+        expect(result.status).toBe('valid');
     });
 
     it('handles the complete fixed territory grid within the synchronous algorithm gate', () => {
@@ -285,6 +304,8 @@ describe('connected territory boundary completion fixtures', () => {
         if (result.status !== 'valid') return;
         expect(result.interiorLandCellCount).toBe(199 * 99);
         expect(result.boundaryLandCellCount).toBe(399);
+        expect(result.interiorWaterCellCount).toBe(0);
+        expect(result.boundaryWaterCellCount).toBe(0);
         expect(result.cells).toHaveLength(199 * 99 + 399);
         expect(elapsedMs).toBeLessThan(2_000);
         expect(result.cells.at(-1)).toBeLessThan(TERRITORY_GRID_CELL_COUNT);
