@@ -3,8 +3,16 @@
         <canvas
             ref="canvasRef"
             class="map-canvas"
-            :class="{ 'is-pan-tool': store.activeTool === 'cursor' }"
+            :class="{
+                'is-pan-tool': store.activeTool === 'cursor',
+                'is-country-drawing': countryCreationStore.phase === 'drawing',
+            }"
             @contextmenu.prevent
+            @pointerdown="drawing.handlePointerDown"
+            @pointermove="drawing.handlePointerMove"
+            @pointerup="drawing.handlePointerUp"
+            @pointercancel="drawing.handlePointerCancel"
+            @lostpointercapture="drawing.handlePointerCancel"
         ></canvas>
         <output v-if="terrainPickDebugAvailable && terrainPickDebugEnabled" class="terrain-pick-debug">
             <strong>拾取调试</strong>
@@ -22,17 +30,23 @@
 import { ref } from 'vue';
 import { useMapScene } from '@/composables/useMapScene';
 import { useEditorStore } from '@/stores/editor';
+import { useCountryCreationStore } from '@/stores/countryCreation';
+import { useNewCountryDrawing } from '@/composables/useNewCountryDrawing';
 
 const containerRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const store = useEditorStore();
+const countryCreationStore = useCountryCreationStore();
 
 // 三维地图场景:地形、光照、海面、天空与摄像机交互
 const {
     terrainPickDebugAvailable,
     terrainPickDebugEnabled,
     terrainPickDebug,
+    pickTerrain,
+    setTerritoryStroke,
 } = useMapScene(containerRef, canvasRef);
+const drawing = useNewCountryDrawing(canvasRef, pickTerrain, setTerritoryStroke);
 </script>
 
 <style scoped>
@@ -47,6 +61,11 @@ const {
 
     &.is-pan-tool {
         cursor: grab;
+    }
+
+    &.is-country-drawing {
+        cursor: crosshair;
+        touch-action: none;
     }
 }
 

@@ -1,14 +1,27 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useEditorStore } from '@/stores/editor';
+import { useTerritoryPreviewStore } from '@/stores/territoryPreview';
 
 const creationStore = useCountryCreationStore();
 const editorStore = useEditorStore();
-const { phase, draftName, targetColor, validationMessage, pendingCountry } = storeToRefs(
+const territoryPreviewStore = useTerritoryPreviewStore();
+const {
+    phase,
+    draftName,
+    targetColor,
+    validationMessage,
+    pendingCountry,
+    drawingError,
+    capturedPointCount,
+} = storeToRefs(
     creationStore,
 );
+const previewCellCount = computed(() => (
+    territoryPreviewStore.activePreview?.candidate.cells.length ?? 0
+));
 const nameInputRef = ref<HTMLInputElement | null>(null);
 
 watch(phase, async (nextPhase) => {
@@ -29,6 +42,11 @@ function confirmName(): void {
 function cancel(): void {
     creationStore.cancelCreation();
     editorStore.selectTool('cursor');
+}
+
+function retryDrawing(): void {
+    creationStore.retryDrawing();
+    editorStore.selectTool('country');
 }
 </script>
 
@@ -94,17 +112,38 @@ function cancel(): void {
             </section>
         </div>
 
-        <section v-else-if="phase === 'drawing'" class="country-drawing-status panel" aria-live="polite">
+        <section
+            v-else-if="phase === 'drawing' || phase === 'preview'"
+            class="country-drawing-status panel"
+            :class="{ 'has-error': drawingError, 'has-preview': phase === 'preview' }"
+            aria-live="polite"
+        >
             <span
                 class="drawing-color"
                 :style="{ backgroundColor: pendingCountry?.color }"
                 aria-hidden="true"
             ></span>
             <div>
-                <strong>正在创建“{{ pendingCountry?.name }}”</strong>
-                <span>请在同一片无主之地内部画出闭合区域</span>
+                <strong>
+                    {{ phase === 'preview' ? '领土预览已生成' : `正在创建“${pendingCountry?.name}”` }}
+                </strong>
+                <span v-if="drawingError" class="drawing-error" role="alert">
+                    {{ drawingError }}；可直接重新画线
+                </span>
+                <span v-else-if="phase === 'preview'">
+                    “{{ pendingCountry?.name }}”候选包含 {{ previewCellCount.toLocaleString() }} 个领土单元
+                </span>
+                <span v-else-if="capturedPointCount > 1">
+                    正在记录轨迹（{{ capturedPointCount }} 个采样点）
+                </span>
+                <span v-else>请在同一片无主之地内部画出闭合区域</span>
             </div>
-            <button class="ghost-btn" type="button" @click="cancel">取消创建</button>
+            <div class="drawing-actions">
+                <button v-if="phase === 'preview'" class="ghost-btn" type="button" @click="retryDrawing">
+                    重新圈选
+                </button>
+                <button class="ghost-btn" type="button" @click="cancel">取消创建</button>
+            </div>
         </section>
     </Teleport>
 </template>
@@ -261,5 +300,23 @@ function cancel(): void {
 .country-drawing-status span {
     color: #6b7280;
     font-size: 0.72rem;
+}
+
+.country-drawing-status.has-error {
+    border-color: rgb(194 65 59 / 45%);
+}
+
+.country-drawing-status.has-preview {
+    border-color: rgb(0 114 178 / 35%);
+}
+
+.country-drawing-status .drawing-error {
+    color: #b42318;
+}
+
+.country-drawing-status .drawing-actions {
+    display: flex;
+    flex-direction: row;
+    gap: 0.4rem;
 }
 </style>

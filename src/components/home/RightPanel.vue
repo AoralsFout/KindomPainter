@@ -182,14 +182,22 @@ function retainHistoryAndApply(): void {
 
             <template v-else>
                 <p class="tool-hint">
-                    <template v-if="activeTool === 'country' && countryCreationPhase === 'drawing'">
-                        为“{{ pendingCountry?.name }}”圈定初始领土
+                    <template
+                        v-if="activeTool === 'country'
+                            && (countryCreationPhase === 'drawing' || countryCreationPhase === 'preview')"
+                    >
+                        {{ countryCreationPhase === 'preview'
+                            ? `检查“${pendingCountry?.name}”的领土预览`
+                            : `为“${pendingCountry?.name}”圈定初始领土` }}
                     </template>
                     <template v-else>{{ activeToolDef.hint }}</template>
                 </p>
 
                 <section v-if="activeTool === 'country'" class="prop-group">
-                    <div v-if="countryCreationPhase === 'drawing'" class="rule-card">
+                    <div
+                        v-if="countryCreationPhase === 'drawing' || countryCreationPhase === 'preview'"
+                        class="rule-card"
+                    >
                         <strong>新国家闭合圈选</strong>
                         <p>在同一片无主之地内部画出闭环；首尾接近时会自动闭合。</p>
                         <p>轨迹不能跨越水域或已有国家；完成后会先显示预览，不会立即写入历史。</p>

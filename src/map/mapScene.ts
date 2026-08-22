@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { NormalizedPoint } from '@/domain/model';
 import type { TerrainConfig } from '@/domain/terrain';
 import type { TerrainMeshResolution } from '@/terrain/quality';
 import { MapCameraController } from './cameraController';
@@ -16,6 +17,7 @@ import {
     type TerritoryPreviewTextureInput,
 } from './territoryPreviewLayer';
 import { createTerrainGeometry, createTerrainWorldHeightSampler } from './terrainSurface';
+import { TerritoryStrokeLayer } from './territoryStrokeLayer';
 import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrainPicker';
 
 function createSkyGradient(): THREE.CanvasTexture {
@@ -44,6 +46,7 @@ export class MapScene {
     private readonly terrainMaterial: THREE.MeshStandardMaterial;
     private readonly terrain: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
     private readonly territoryPreviewLayer: TerritoryPreviewLayer;
+    private readonly territoryStrokeLayer: TerritoryStrokeLayer;
     private readonly waterGeometry: THREE.PlaneGeometry;
     private readonly waterMaterial: THREE.MeshStandardMaterial;
     private readonly skyTexture: THREE.CanvasTexture;
@@ -87,6 +90,8 @@ export class MapScene {
         this.scene.add(this.terrain);
         this.territoryPreviewLayer = new TerritoryPreviewLayer(this.terrain.geometry);
         this.scene.add(this.territoryPreviewLayer.mesh);
+        this.territoryStrokeLayer = new TerritoryStrokeLayer(this.terrainWorldHeight);
+        this.scene.add(this.territoryStrokeLayer.line);
 
         if (terrainPickDebugAvailable) {
             this.terrainPickMarkerGeometry = new THREE.SphereGeometry(0.035, 12, 8);
@@ -136,6 +141,7 @@ export class MapScene {
         this.terrain.geometry = createTerrainGeometry(terrainConfig, terrainResolution);
         this.territoryPreviewLayer.setGeometry(this.terrain.geometry);
         this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
+        this.territoryStrokeLayer.reproject(this.terrainWorldHeight);
         this.clearTerrainPickDebug();
         previousGeometry.dispose();
     }
@@ -144,6 +150,17 @@ export class MapScene {
         if (this.disposed) return;
         if (input) this.territoryPreviewLayer.show(input);
         else this.territoryPreviewLayer.clear();
+    }
+
+    setPanEnabled(enabled: boolean): void {
+        if (this.disposed) return;
+        this.inputController.setPanEnabled(enabled);
+    }
+
+    setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void {
+        if (this.disposed) return;
+        if (points.length > 0) this.territoryStrokeLayer.show(points, color);
+        else this.territoryStrokeLayer.clear();
     }
 
     /**
@@ -187,6 +204,7 @@ export class MapScene {
         this.resizeObserver.disconnect();
         this.renderer.setAnimationLoop(null);
         this.territoryPreviewLayer.dispose();
+        this.territoryStrokeLayer.dispose();
         this.terrain.geometry.dispose();
         this.terrainMaterial.dispose();
         this.terrainPickMarkerGeometry?.dispose();

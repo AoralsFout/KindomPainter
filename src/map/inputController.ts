@@ -4,6 +4,7 @@ export class MapInputController {
     private dragging = false;
     private lastClientX = 0;
     private lastClientY = 0;
+    private panEnabled = true;
     private disposed = false;
 
     constructor(
@@ -27,8 +28,13 @@ export class MapInputController {
         this.canvas.removeEventListener('wheel', this.handleWheel);
     }
 
+    setPanEnabled(enabled: boolean): void {
+        this.panEnabled = enabled;
+        if (!enabled) this.dragging = false;
+    }
+
     private readonly handlePointerDown = (event: PointerEvent): void => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || !this.panEnabled) return;
         this.dragging = true;
         this.lastClientX = event.clientX;
         this.lastClientY = event.clientY;
@@ -36,6 +42,10 @@ export class MapInputController {
 
     private readonly handlePointerMove = (event: PointerEvent): void => {
         if (!this.dragging) return;
+        if (!this.panEnabled) {
+            this.dragging = false;
+            return;
+        }
         const deltaX = event.clientX - this.lastClientX;
         const deltaY = event.clientY - this.lastClientY;
         this.lastClientX = event.clientX;

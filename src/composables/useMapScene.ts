@@ -9,11 +9,14 @@ import { terrainMeshResolution } from '@/terrain/quality';
 import { TerrainRebuildScheduler } from '@/map/terrainRebuildScheduler';
 import { resolveTerrainPickDebugEnabled } from '@/map/terrainPickDebug';
 import type { TerrainPickResult } from '@/map/terrainPicker';
+import type { NormalizedPoint } from '@/domain/model';
 
 export interface MapSceneBindings {
     terrainPickDebugAvailable: boolean;
     terrainPickDebugEnabled: Readonly<Ref<boolean>>;
     terrainPickDebug: Readonly<Ref<TerrainPickResult | null>>;
+    pickTerrain(clientX: number, clientY: number): TerrainPickResult | null;
+    setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void;
 }
 
 export function useMapScene(
@@ -24,7 +27,11 @@ export function useMapScene(
     const terrainSettingsStore = useTerrainSettingsStore();
     const territoryDerivedStore = useTerritoryDerivedStore();
     const territoryPreviewStore = useTerritoryPreviewStore();
-    const { terrainMeshQuality, terrainPickDebugEnabled: requestedTerrainPickDebug } = storeToRefs(editorStore);
+    const {
+        activeTool,
+        terrainMeshQuality,
+        terrainPickDebugEnabled: requestedTerrainPickDebug,
+    } = storeToRefs(editorStore);
     const { effectiveTerrain, isPreviewing } = storeToRefs(terrainSettingsStore);
     const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
         territoryDerivedStore,
@@ -74,6 +81,17 @@ export function useMapScene(
         mapScene?.setTerritoryPreview(input);
     });
 
+    watch(activeTool, (tool) => {
+        mapScene?.setPanEnabled(tool === 'cursor');
+    });
+
+    const pickTerrain = (clientX: number, clientY: number): TerrainPickResult | null => (
+        mapScene?.pickTerrain(clientX, clientY) ?? null
+    );
+    const setTerritoryStroke = (points: readonly NormalizedPoint[], color: string): void => {
+        mapScene?.setTerritoryStroke(points, color);
+    };
+
     const handleTerrainPickDebug = (event: PointerEvent): void => {
         if (!terrainPickDebugEnabled.value) return;
         terrainPickDebug.value = mapScene?.updateTerrainPickDebug(event.clientX, event.clientY) ?? null;
@@ -92,6 +110,7 @@ export function useMapScene(
         mapScene = new MapScene(container, canvas, terrain, resolution, terrainPickDebugAvailable);
         mapScene.setTerrainPickDebugEnabled(terrainPickDebugEnabled.value);
         mapScene.setTerritoryPreview(territoryPreviewInput.value);
+        mapScene.setPanEnabled(activeTool.value === 'cursor');
         if (terrainPickDebugAvailable) {
             canvas.addEventListener('pointermove', handleTerrainPickDebug);
             canvas.addEventListener('pointerleave', clearTerrainPickDebug);
@@ -113,5 +132,7 @@ export function useMapScene(
         terrainPickDebugAvailable,
         terrainPickDebugEnabled: readonly(terrainPickDebugEnabled),
         terrainPickDebug: readonly(terrainPickDebug),
+        pickTerrain,
+        setTerritoryStroke,
     };
 }

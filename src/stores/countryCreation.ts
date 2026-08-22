@@ -3,10 +3,11 @@ import { defineStore } from 'pinia';
 import { validateNewCountryName } from '@/domain/countryName';
 import { assignCountryColor, createUniqueEntityId } from '@/domain/identity';
 import type { Country } from '@/domain/model';
+import type { ValidNewCountryCandidate } from './territoryPreview';
 import { useProjectStore } from './project';
 import { useTerritoryPreviewStore } from './territoryPreview';
 
-export type CountryCreationPhase = 'idle' | 'naming' | 'drawing';
+export type CountryCreationPhase = 'idle' | 'naming' | 'drawing' | 'preview';
 
 export type ConfirmCountryNameResult =
     | { readonly status: 'ready'; readonly country: Readonly<Country> }
@@ -21,6 +22,8 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
     const targetColor = ref('');
     const validationMessage = ref<string | null>(null);
     const pendingCountry = shallowRef<Readonly<Country> | null>(null);
+    const drawingError = ref<string | null>(null);
+    const capturedPointCount = ref(0);
     const isActive = computed(() => phase.value !== 'idle');
 
     function beginNaming(): void {
@@ -31,6 +34,8 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
         );
         validationMessage.value = null;
         pendingCountry.value = null;
+        drawingError.value = null;
+        capturedPointCount.value = 0;
         phase.value = 'naming';
     }
 
@@ -62,8 +67,51 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
         draftName.value = result.name;
         validationMessage.value = null;
         pendingCountry.value = country;
+        drawingError.value = null;
+        capturedPointCount.value = 0;
         phase.value = 'drawing';
         return Object.freeze({ status: 'ready', country });
+    }
+
+    function beginStroke(): void {
+        if (phase.value !== 'drawing' || !pendingCountry.value) return;
+        territoryPreviewStore.cancelCandidatePreview();
+        drawingError.value = null;
+        capturedPointCount.value = 1;
+    }
+
+    function updateStrokeProgress(pointCount: number): void {
+        if (phase.value !== 'drawing') return;
+        capturedPointCount.value = pointCount;
+    }
+
+    function reportDrawingError(message: string): void {
+        if (phase.value !== 'drawing') return;
+        territoryPreviewStore.cancelCandidatePreview();
+        drawingError.value = message;
+        capturedPointCount.value = 0;
+    }
+
+    function showCandidatePreview(
+        candidate: ValidNewCountryCandidate,
+        sourceTerrainKey: string,
+    ): void {
+        const country = pendingCountry.value;
+        if (phase.value !== 'drawing' || !country) {
+            throw new Error('当前没有可预览的新国家画线');
+        }
+        territoryPreviewStore.showCandidatePreview(candidate, country.color, sourceTerrainKey);
+        drawingError.value = null;
+        capturedPointCount.value = candidate.stroke.length;
+        phase.value = 'preview';
+    }
+
+    function retryDrawing(): void {
+        if (phase.value !== 'preview') return;
+        territoryPreviewStore.cancelCandidatePreview();
+        drawingError.value = null;
+        capturedPointCount.value = 0;
+        phase.value = 'drawing';
     }
 
     function cancelCreation(): void {
@@ -73,6 +121,8 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
         targetColor.value = '';
         validationMessage.value = null;
         pendingCountry.value = null;
+        drawingError.value = null;
+        capturedPointCount.value = 0;
     }
 
     // 载入另一个项目时，不允许旧项目的瞬时国家草稿继续存在。
@@ -84,10 +134,17 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
         targetColor,
         validationMessage,
         pendingCountry,
+        drawingError,
+        capturedPointCount,
         isActive,
         beginNaming,
         updateDraftName,
         confirmName,
+        beginStroke,
+        updateStrokeProgress,
+        reportDrawingError,
+        showCandidatePreview,
+        retryDrawing,
         cancelCreation,
     };
 });
