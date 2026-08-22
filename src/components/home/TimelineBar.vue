@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
-import { sortTimelineEvents } from '@/domain/timeline';
+import { sortTimelineEvents, timelineEditingBounds } from '@/domain/timeline';
 import { useProjectStore } from '@/stores/project';
 
 const projectStore = useProjectStore();
 const { activeBranch, currentDate, currentEventId, isTimelinePlaying, playbackSpeed } = storeToRefs(projectStore);
 const events = computed(() => sortTimelineEvents(activeBranch.value?.events ?? []));
-const minimumYear = computed(() => Math.min(0, ...events.value.map((event) => event.at.year)));
-const maximumYear = computed(() => Math.max(100, ...events.value.map((event) => event.at.year), currentDate.value.year));
+const editingBounds = computed(() => timelineEditingBounds(events.value, currentDate.value));
+const minimumYear = computed(() => editingBounds.value.minimumYear);
+const maximumYear = computed(() => editingBounds.value.maximumYear);
 const currentLabel = computed(() => {
     const event = events.value.find((item) => item.id === currentEventId.value);
     return event ? `${event.at.year} 年 · ${event.title}` : `${currentDate.value.year} 年末`;
