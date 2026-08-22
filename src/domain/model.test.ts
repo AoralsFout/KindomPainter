@@ -40,7 +40,7 @@ describe('version 1 world model', () => {
             name: '群山纪元',
             terrain: createDefaultTerrainConfig('model-test'),
             countries: [
-                { id: 'country-1', name: '阿尔达', color: '#c65353' },
+                { id: 'country-1', name: '阿尔达', color: '#c65353', archived: true },
             ],
             branches: [
                 { id: 'root', name: '主世界线', events: [foundationEvent] },

@@ -34,8 +34,24 @@ function projectWithTerritoryEvent(): WorldProject {
 describe('world project codec', () => {
     it('round-trips a version 1 project without changing its history result', () => {
         const project = projectWithTerritoryEvent();
+        project.countries[0]!.archived = true;
 
         expect(decodeWorldProject(encodeWorldProject(project))).toEqual(project);
+    });
+
+    it('accepts only the canonical true marker for an archived country', () => {
+        const project = projectWithTerritoryEvent();
+        const invalid = project.countries[0] as unknown as { archived: boolean };
+        invalid.archived = false;
+
+        const result = validateWorldProject(project);
+
+        expect(result.valid).toBe(false);
+        if (result.valid) return;
+        expect(result.issues).toContainEqual({
+            path: '$.countries[0].archived',
+            message: '存在时必须为 true',
+        });
     });
 
     it('separates malformed JSON from invalid project data', () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useEditorStore } from '@/stores/editor';
 import { useProjectStore } from '@/stores/project';
@@ -11,6 +12,8 @@ const countryCreationStore = useCountryCreationStore();
 const countrySelectionStore = useCountrySelectionStore();
 const { project, activeBranchId, currentDate } = storeToRefs(projectStore);
 const { selectedCountryId } = storeToRefs(countrySelectionStore);
+const activeCountries = computed(() => project.value.countries.filter((country) => !country.archived));
+const archivedCountries = computed(() => project.value.countries.filter((country) => country.archived));
 
 function beginCountryCreation(): void {
     countrySelectionStore.clearSelection();
@@ -72,8 +75,11 @@ function selectCountry(countryId: string): void {
                 </button>
             </div>
             <template v-else>
+                <p v-if="activeCountries.length === 0" class="archived-only-tip">
+                    没有活跃国家；可从归档区恢复
+                </p>
                 <button
-                    v-for="country in project.countries"
+                    v-for="country in activeCountries"
                     :key="country.id"
                     type="button"
                     class="tree-item"
@@ -85,6 +91,23 @@ function selectCountry(countryId: string): void {
                     <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
                     <span>{{ country.name }}</span>
                 </button>
+                <details v-if="archivedCountries.length > 0" class="archived-section" open>
+                    <summary>已归档（{{ archivedCountries.length }}）</summary>
+                    <button
+                        v-for="country in archivedCountries"
+                        :key="country.id"
+                        type="button"
+                        class="tree-item archived-item"
+                        :class="{ active: country.id === selectedCountryId }"
+                        :disabled="countryCreationStore.isActive"
+                        :aria-pressed="country.id === selectedCountryId"
+                        @click="selectCountry(country.id)"
+                    >
+                        <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
+                        <span>{{ country.name }}</span>
+                        <small>已归档</small>
+                    </button>
+                </details>
             </template>
         </section>
     </aside>
@@ -205,6 +228,34 @@ function selectCountry(countryId: string): void {
 
 .country-section {
     min-height: 0;
+}
+
+.archived-only-tip {
+    margin: 0;
+    padding: 0.45vw 0.55vw;
+    color: #7b8492;
+    font-size: 0.64vw;
+    line-height: 1.45;
+}
+
+.archived-section {
+    border-top: 1px solid rgb(0 0 0 / 8%);
+    padding-top: 0.45vw;
+}
+
+.archived-section summary {
+    margin-bottom: 0.35vw;
+    color: #6b7280;
+    font-size: 0.66vw;
+    cursor: pointer;
+}
+
+.archived-item {
+    opacity: 0.72;
+}
+
+.archived-item.active {
+    opacity: 1;
 }
 
 .empty-tip.compact {

@@ -41,6 +41,7 @@ const countryNameDraft = ref('');
 const countryNotesDraft = ref('');
 const countryDetailsError = ref('');
 const countryDetailsStatus = ref('');
+const archiveConfirmationShown = ref(false);
 const TERRAIN_PICK_DEBUG_AVAILABLE = import.meta.env.DEV;
 
 const countryInspectorVisible = computed(() => (
@@ -79,6 +80,7 @@ const countryDetailsDirty = computed(() => {
     );
 });
 const countryStatusLabel = computed(() => {
+    if (selectedCountry.value?.archived) return '已归档';
     if (territoryDerivedStatus.value !== 'ready') return '面积计算中';
     if (foundationDate.value && foundationDate.value.year > currentDate.value.year) return '尚未建立';
     if ((selectedCountrySummary.value?.totalCellCount ?? 0) > 0) return '拥有领土';
@@ -112,6 +114,7 @@ watch(selectedCountry, (country) => {
     countryNotesDraft.value = country?.notes ?? '';
     countryDetailsError.value = '';
     countryDetailsStatus.value = '';
+    archiveConfirmationShown.value = false;
 }, { immediate: true, flush: 'sync' });
 
 function saveCountryDetails(): void {
@@ -133,6 +136,33 @@ function saveCountryDetails(): void {
 function clearCountryDetailsFeedback(): void {
     countryDetailsError.value = '';
     countryDetailsStatus.value = '';
+}
+
+function archiveSelectedCountry(): void {
+    const country = selectedCountry.value;
+    if (!country) return;
+    try {
+        projectStore.setCountryArchiveStatus(country.id, true);
+        archiveConfirmationShown.value = false;
+        countryDetailsError.value = '';
+        countryDetailsStatus.value = '国家已归档；领土和历史保持不变';
+    } catch (error) {
+        countryDetailsStatus.value = '';
+        countryDetailsError.value = error instanceof Error ? error.message : '国家无法归档';
+    }
+}
+
+function restoreSelectedCountry(): void {
+    const country = selectedCountry.value;
+    if (!country) return;
+    try {
+        projectStore.setCountryArchiveStatus(country.id, false);
+        countryDetailsError.value = '';
+        countryDetailsStatus.value = '国家已恢复到活跃列表';
+    } catch (error) {
+        countryDetailsStatus.value = '';
+        countryDetailsError.value = error instanceof Error ? error.message : '国家无法恢复';
+    }
 }
 
 function ensurePreview(): void {
@@ -341,6 +371,41 @@ function retainHistoryAndApply(): void {
                         保存国家资料
                     </button>
                 </form>
+
+                <section class="archive-actions">
+                    <template v-if="selectedCountry.archived">
+                        <p>该国家仅从活跃目录移出；地图领土与全部历史事件仍然保留。</p>
+                        <button class="ghost-btn" type="button" @click="restoreSelectedCountry">
+                            恢复到活跃列表
+                        </button>
+                    </template>
+                    <template v-else-if="archiveConfirmationShown">
+                        <div class="archive-confirmation" role="alert">
+                            <strong>归档“{{ selectedCountry.name }}”？</strong>
+                            <p>归档是可恢复的目录操作，不会删除国家、领土或历史事件。</p>
+                            <div class="button-row">
+                                <button class="danger-btn" type="button" @click="archiveSelectedCountry">
+                                    确认归档
+                                </button>
+                                <button
+                                    class="ghost-btn"
+                                    type="button"
+                                    @click="archiveConfirmationShown = false"
+                                >
+                                    取消
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                    <button
+                        v-else
+                        class="ghost-btn archive-trigger"
+                        type="button"
+                        @click="archiveConfirmationShown = true"
+                    >
+                        归档国家…
+                    </button>
+                </section>
             </section>
 
             <div v-else-if="activeTool === 'cursor'" class="empty-tip">
@@ -696,6 +761,42 @@ function retainHistoryAndApply(): void {
     font: inherit;
     font-size: 0.7vw;
     line-height: 1.5;
+}
+
+.archive-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45vw;
+    border-top: 1px solid rgb(0 0 0 / 8%);
+    padding-top: 0.7vw;
+}
+
+.archive-actions>p,
+.archive-confirmation p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 0.64vw;
+    line-height: 1.5;
+}
+
+.archive-trigger {
+    align-self: flex-start;
+    color: #8a5313;
+}
+
+.archive-confirmation {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5vw;
+    border: 1px solid #d99a52;
+    border-radius: 0.5vw;
+    padding: 0.65vw;
+    color: #684116;
+    background: #fff5e6;
+}
+
+.archive-confirmation strong {
+    font-size: 0.72vw;
 }
 
 .preview-label {

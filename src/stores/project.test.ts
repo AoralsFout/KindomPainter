@@ -103,4 +103,20 @@ describe('project store', () => {
         expect(store.currentDate).toEqual({ year: 240 });
         expect(store.activeBranchId).toBe('branch:root');
     });
+
+    it('archives and restores a country without resetting editing context', () => {
+        const store = useProjectStore();
+        store.replaceProject(makeEmptyProjectFixture({
+            countries: [{ id: 'country:a', name: '甲国', color: '#0072B2' }],
+        }));
+        store.setCurrentDate({ year: 240 });
+
+        store.setCountryArchiveStatus('country:a', true);
+        expect(store.project.countries[0]?.archived).toBe(true);
+        expect(store.currentDate).toEqual({ year: 240 });
+
+        store.setCountryArchiveStatus('country:a', false);
+        expect(store.project.countries[0]).not.toHaveProperty('archived');
+        expect(store.activeBranchId).toBe('branch:root');
+    });
 });

@@ -10,6 +10,7 @@ import {
     type AppendCountryFoundationInput,
 } from '@/domain/countryFoundation';
 import { updateCountryDetails, type UpdateCountryDetailsInput } from '@/domain/countryDetails';
+import { setCountryArchived } from '@/domain/countryArchive';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -86,6 +87,10 @@ export const useProjectStore = defineStore('project', () => {
         project.value = updateCountryDetails(project.value, countryId, input);
     }
 
+    function setCountryArchiveStatus(countryId: EntityId, archived: boolean): void {
+        project.value = setCountryArchived(project.value, countryId, archived);
+    }
+
     return {
         project,
         activeBranchId,
@@ -99,5 +104,6 @@ export const useProjectStore = defineStore('project', () => {
         setCurrentDate,
         commitCountryFoundation,
         replaceCountryDetails,
+        setCountryArchiveStatus,
     };
 });

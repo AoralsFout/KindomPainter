@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     assignCountryColor,
-    canRemoveCountry,
+    canArchiveCountry,
     contrastRatio,
     COUNTRY_COLOR_PALETTE,
     createUniqueEntityId,
@@ -11,10 +11,10 @@ import {
 } from './identity';
 
 describe('entity identity', () => {
-    it('keeps unclaimed territory reserved and non-removable', () => {
+    it('keeps unclaimed territory reserved and non-archivable', () => {
         expect(isReservedCountryId(UNCLAIMED_COUNTRY_ID)).toBe(true);
-        expect(canRemoveCountry(UNCLAIMED_COUNTRY_ID)).toBe(false);
-        expect(canRemoveCountry('country:arda')).toBe(true);
+        expect(canArchiveCountry(UNCLAIMED_COUNTRY_ID)).toBe(false);
+        expect(canArchiveCountry('country:arda')).toBe(true);
     });
 
     it('retries collisions and returns a namespaced unique id', () => {

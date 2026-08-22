@@ -34,6 +34,10 @@ describe('country selection store', () => {
         expect(selection.selectedCountry).toMatchObject({ name: '新甲国', notes: '备注' });
         expect(selection.selectedCountryId).toBe('country:a');
 
+        projectStore.setCountryArchiveStatus('country:a', true);
+        expect(selection.selectedCountry?.archived).toBe(true);
+        expect(selection.selectedCountryId).toBe('country:a');
+
         projectStore.replaceProject(makeEmptyProjectFixture({ id: 'project:replacement' }));
         expect(selection.selectedCountryId).toBeNull();
         expect(selection.selectedCountry).toBeNull();

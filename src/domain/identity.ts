@@ -19,7 +19,7 @@ export function isReservedCountryId(id: EntityId): boolean {
     return id === UNCLAIMED_COUNTRY_ID;
 }
 
-export function canRemoveCountry(id: EntityId): boolean {
+export function canArchiveCountry(id: EntityId): boolean {
     return !isReservedCountryId(id);
 }
 

@@ -19,6 +19,8 @@ export interface Country {
     name: string;
     color: string;
     notes?: string;
+    /** 归档只影响目录组织；领土、事件和历史回放继续保留。 */
+    archived?: true;
 }
 
 export interface TerritoryCellRun {

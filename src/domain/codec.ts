@@ -407,6 +407,9 @@ export function validateWorldProject(value: unknown): ProjectValidationResult {
                 addIssue(issues, `${path}.color`, '必须是 #RRGGBB 颜色');
             }
             validateOptionalString(country.notes, `${path}.notes`, issues);
+            if (country.archived !== undefined && country.archived !== true) {
+                addIssue(issues, `${path}.archived`, '存在时必须为 true');
+            }
         });
     }
 
