@@ -9,6 +9,7 @@ import { useProjectStore } from './project';
 import { useTerritoryDerivedStore } from './territoryDerived';
 import { useTerritoryPreviewStore } from './territoryPreview';
 import { calculateTerritoryOverlayCandidate } from '@/territory/overlayCandidate';
+import { replayCountryNames } from '@/domain/countryNameHistory';
 
 export type TerritoryOverlayPhase = 'idle' | 'drawing' | 'preview';
 
@@ -36,14 +37,21 @@ export const useTerritoryOverlayStore = defineStore('territory-overlay', () => {
     const targetCountry = computed(() => projectStore.project.countries.find(
         (country) => country.id === targetCountryId.value,
     ) ?? null);
+    const countryNames = computed(() => replayCountryNames(
+        projectStore.project.countries,
+        projectStore.activeBranch?.events ?? [],
+        projectStore.currentDate,
+        projectStore.currentEventId,
+    ));
     const targetName = computed(() => targetCountryId.value === UNCLAIMED_COUNTRY_ID
         ? '无主之地'
-        : targetCountry.value?.name ?? '未知国家');
+        : countryNames.value.get(targetCountryId.value ?? '') ?? '未知国家');
     const targetColor = computed(() => targetCountry.value?.color ?? '#9CA3AF');
     const affectedCountries = computed(() => (candidate.value?.affectedOwners ?? [])
         .filter((owner) => owner.countryId !== UNCLAIMED_COUNTRY_ID)
         .map((owner) => ({
             country: projectStore.project.countries.find((item) => item.id === owner.countryId)!,
+            displayName: countryNames.value.get(owner.countryId) ?? '未知国家',
             cellCount: owner.cellCount,
         }))
         .filter((item) => item.country));

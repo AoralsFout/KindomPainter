@@ -14,6 +14,7 @@ import {
     nextTimelineEventOrder,
     sortTimelineEvents,
 } from './timeline';
+import { replayCountryNames } from './countryNameHistory';
 
 export interface AppendTerritoryOverlayInput {
     readonly project: WorldProject;
@@ -52,10 +53,12 @@ export function normalizeEventTags(tags: readonly string[] | undefined): string[
     return result;
 }
 
-function defaultOverlayTitle(project: WorldProject, targetCountryId: EntityId): string {
+function defaultOverlayTitle(project: WorldProject, branchId: EntityId, at: WorldDate, targetCountryId: EntityId): string {
     if (targetCountryId === UNCLAIMED_COUNTRY_ID) return '领土无主化';
     const country = project.countries.find((item) => item.id === targetCountryId)!;
-    return `${country.name}领土扩张`;
+    const branch = project.branches.find((item) => item.id === branchId)!;
+    const name = replayCountryNames(project.countries, branch.events, at).get(country.id) ?? country.name;
+    return `${name}领土扩张`;
 }
 
 /** 原子追加一项领土覆盖事件；输入项目保持不变。 */
@@ -93,7 +96,7 @@ export function appendTerritoryOverlay(
         id: eventId,
         at: { ...input.at },
         order: nextTimelineEventOrder(branch.events, input.at),
-        title: normalizeOptionalText(input.title) ?? defaultOverlayTitle(input.project, input.targetCountryId),
+        title: normalizeOptionalText(input.title) ?? defaultOverlayTitle(input.project, input.branchId, input.at, input.targetCountryId),
         ...(description ? { description } : {}),
         tags: normalizeEventTags(input.tags),
         relatedCountryIds,

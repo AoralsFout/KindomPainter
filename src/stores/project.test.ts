@@ -88,21 +88,37 @@ describe('project store', () => {
         expect(store.project.terrain).toEqual(originalTerrain);
     });
 
-    it('updates validated country catalog details without changing editing context', () => {
+    it('records a validated country rename without changing editing context', () => {
         const store = useProjectStore();
         store.replaceProject(makeEmptyProjectFixture({
             countries: [{ id: 'country:a', name: '甲国', color: '#0072B2' }],
         }));
         store.setCurrentDate({ year: 240 });
 
-        store.replaceCountryDetails('country:a', { name: '新甲国', notes: '山海之间' });
+        const event = store.replaceCountryDetails('country:a', { name: '新甲国', notes: '山海之间' });
 
         expect(store.project.countries[0]).toMatchObject({
+            initialName: '甲国',
             name: '新甲国',
             notes: '山海之间',
         });
+        expect(event).toMatchObject({ at: { year: 240 }, title: '甲国更名为新甲国' });
         expect(store.currentDate).toEqual({ year: 240 });
         expect(store.activeBranchId).toBe('branch:root');
+    });
+
+    it('requires returning from an exact event cursor to year end before renaming', () => {
+        const store = useProjectStore();
+        store.replaceProject(makeEmptyProjectFixture({
+            countries: [{ id: 'country:a', name: '甲国', color: '#0072B2' }],
+            branches: [{ id: 'branch:root', name: '主世界线', events: [{
+                id: 'event:a', at: { year: 10 }, order: 0, title: '事件', tags: [], relatedCountryIds: [], changes: [],
+            }] }],
+        }));
+        store.jumpToEvent('event:a');
+
+        expect(() => store.replaceCountryDetails('country:a', { name: '新甲国' }))
+            .toThrow('回到该年份末');
     });
 
     it('archives and restores a country without resetting editing context', () => {

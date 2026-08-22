@@ -8,6 +8,7 @@ import { useCountrySelectionStore } from '@/stores/countrySelection';
 import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import { sortTimelineEvents } from '@/domain/timeline';
+import { useCountryNamesAtCursor } from '@/composables/useCountryNamesAtCursor';
 
 const editorStore = useEditorStore();
 const projectStore = useProjectStore();
@@ -19,6 +20,7 @@ const { selectedCountryId } = storeToRefs(countrySelectionStore);
 const activeCountries = computed(() => project.value.countries.filter((country) => !country.archived));
 const archivedCountries = computed(() => project.value.countries.filter((country) => country.archived));
 const timelineEvents = computed(() => sortTimelineEvents(activeBranch.value?.events ?? []));
+const countryNames = useCountryNamesAtCursor();
 
 function beginCountryCreation(): void {
     overlayStore.cancelOverlay();
@@ -117,7 +119,7 @@ function jumpToEvent(eventId: string): void {
                     @click="selectCountry(country.id)"
                 >
                     <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
-                    <span>{{ country.name }}</span>
+                    <span>{{ countryNames.get(country.id) }}</span>
                 </button>
                 <details v-if="archivedCountries.length > 0" class="archived-section" open>
                     <summary>已归档（{{ archivedCountries.length }}）</summary>
@@ -132,7 +134,7 @@ function jumpToEvent(eventId: string): void {
                         @click="selectCountry(country.id)"
                     >
                         <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
-                        <span>{{ country.name }}</span>
+                        <span>{{ countryNames.get(country.id) }}</span>
                         <small>已归档</small>
                     </button>
                 </details>

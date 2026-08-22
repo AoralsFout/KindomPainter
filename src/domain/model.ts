@@ -16,6 +16,8 @@ export interface NormalizedPoint {
 
 export interface Country {
     id: EntityId;
+    /** 首次改名前的名称；旧项目省略时以 name 作为初始名称。 */
+    initialName?: string;
     name: string;
     color: string;
     notes?: string;
@@ -39,6 +41,12 @@ export interface TerritoryOverlayChange {
     sourceComponentId: string;
     stroke: NormalizedPoint[];
     affectedCells: CompressedCellSet;
+}
+
+export interface CountryNameSetChange {
+    type: 'country-name-set';
+    countryId: EntityId;
+    name: string;
 }
 
 export type FacilityKind = 'city' | 'capital' | 'ruin' | 'fortress';
@@ -111,6 +119,7 @@ export interface AnnotationRemoveChange {
 
 export type WorldChange =
     | TerritoryOverlayChange
+    | CountryNameSetChange
     | FacilityUpsertChange
     | FacilityRemoveChange
     | PathUpsertChange

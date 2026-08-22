@@ -38,7 +38,7 @@ function commit(): void {
                         （陆地 {{ candidate?.landCellCount.toLocaleString() }}，水域 {{ candidate?.waterCellCount.toLocaleString() }}）
                     </p>
                     <p v-if="affectedCountries.length">
-                        受影响：{{ affectedCountries.map((item) => `${item.country.name} ${item.cellCount.toLocaleString()} 格`).join('；') }}
+                        受影响：{{ affectedCountries.map((item) => `${item.displayName} ${item.cellCount.toLocaleString()} 格`).join('；') }}
                     </p>
                     <p v-else>不覆盖其他国家现有领土</p>
                     <div class="metadata-grid">

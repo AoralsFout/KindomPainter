@@ -18,6 +18,7 @@ import {
     findCountryFoundationDate,
     summarizeCountryTerritories,
 } from '@/territory/countrySummary';
+import { useCountryNamesAtCursor } from '@/composables/useCountryNamesAtCursor';
 
 const editorStore = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
@@ -42,6 +43,11 @@ const countryNotesDraft = ref('');
 const countryDetailsError = ref('');
 const countryDetailsStatus = ref('');
 const archiveConfirmationShown = ref(false);
+const countryNames = useCountryNamesAtCursor();
+const selectedCountryName = computed(() => {
+    const country = selectedCountry.value;
+    return country ? countryNames.value.get(country.id) ?? country.name : '';
+});
 const TERRAIN_PICK_DEBUG_AVAILABLE = import.meta.env.DEV;
 
 const countryInspectorVisible = computed(() => (
@@ -76,7 +82,7 @@ const selectedCountrySummary = computed(() => (
 const countryDetailsDirty = computed(() => {
     const country = selectedCountry.value;
     return country !== null && (
-        countryNameDraft.value !== country.name
+        countryNameDraft.value !== selectedCountryName.value
         || countryNotesDraft.value !== (country.notes ?? '')
     );
 });
@@ -110,8 +116,8 @@ const QUALITY_OPTIONS: { value: TerrainMeshQuality; label: string; detail: strin
     { value: 'veryhigh', label: '超高', detail: '1280×896' },
 ];
 
-watch(selectedCountry, (country) => {
-    countryNameDraft.value = country?.name ?? '';
+watch([selectedCountry, selectedCountryName], ([country, historicalName]) => {
+    countryNameDraft.value = country ? historicalName : '';
     countryNotesDraft.value = country?.notes ?? '';
     countryDetailsError.value = '';
     countryDetailsStatus.value = '';
@@ -122,12 +128,14 @@ function saveCountryDetails(): void {
     const country = selectedCountry.value;
     if (!country) return;
     try {
-        projectStore.replaceCountryDetails(country.id, {
+        const renameEvent = projectStore.replaceCountryDetails(country.id, {
             name: countryNameDraft.value,
             notes: countryNotesDraft.value,
         });
         countryDetailsError.value = '';
-        countryDetailsStatus.value = '国家资料已保存';
+        countryDetailsStatus.value = renameEvent
+            ? `国家资料已保存，并记录为 ${renameEvent.at.year} 年更名事件`
+            : '国家资料已保存';
     } catch (error) {
         countryDetailsStatus.value = '';
         countryDetailsError.value = error instanceof Error ? error.message : '国家资料无法保存';
@@ -309,7 +317,7 @@ function retainHistoryAndApply(): void {
                         aria-hidden="true"
                     ></span>
                     <div>
-                        <strong>{{ selectedCountry.name }}</strong>
+                        <strong>{{ selectedCountryName }}</strong>
                         <small>{{ countryStatusLabel }} · {{ currentDate.year }} 年</small>
                     </div>
                 </div>
@@ -382,7 +390,7 @@ function retainHistoryAndApply(): void {
                     </template>
                     <template v-else-if="archiveConfirmationShown">
                         <div class="archive-confirmation" role="alert">
-                            <strong>归档“{{ selectedCountry.name }}”？</strong>
+                            <strong>归档“{{ selectedCountryName }}”？</strong>
                             <p>归档是可恢复的目录操作，不会删除国家、领土或历史事件。</p>
                             <div class="button-row">
                                 <button class="danger-btn" type="button" @click="archiveSelectedCountry">

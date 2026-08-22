@@ -13,6 +13,7 @@ import type { TerrainPickResult } from '@/map/terrainPicker';
 import type { NormalizedPoint } from '@/domain/model';
 import { replayTerritoryHistory, replayTerritoryOwnershipAtCursor } from '@/territory/ownershipReplay';
 import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
+import { replayCountryNames } from '@/domain/countryNameHistory';
 
 export interface MapSceneBindings {
     terrainPickDebugAvailable: boolean;
@@ -86,11 +87,21 @@ export function useMapScene(
             currentDate.value,
             currentEventId.value,
         );
+        const names = replayCountryNames(
+            project.value.countries,
+            branch.events,
+            currentDate.value,
+            currentEventId.value,
+        );
         if (!ownership.ownerIndexByCell.some((ownerIndex) => ownerIndex !== 0)) return null;
         return {
             ownership,
             landBits: derivedData.landMask.bits,
-            countries: project.value.countries.map(({ id, name, color }) => ({ id, name, color })),
+            countries: project.value.countries.map(({ id, name, color }) => ({
+                id,
+                name: names.get(id) ?? name,
+                color,
+            })),
         };
     });
     let mapScene: MapScene | null = null;

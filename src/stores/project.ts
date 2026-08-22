@@ -9,7 +9,7 @@ import {
     appendCountryFoundation,
     type AppendCountryFoundationInput,
 } from '@/domain/countryFoundation';
-import { updateCountryDetails, type UpdateCountryDetailsInput } from '@/domain/countryDetails';
+import { commitCountryDetails, type UpdateCountryDetailsInput } from '@/domain/countryDetails';
 import { setCountryArchived } from '@/domain/countryArchive';
 import {
     appendTerritoryOverlay,
@@ -172,8 +172,17 @@ export const useProjectStore = defineStore('project', () => {
         return commit.event;
     }
 
-    function replaceCountryDetails(countryId: EntityId, input: UpdateCountryDetailsInput): void {
-        project.value = updateCountryDetails(project.value, countryId, input);
+    function replaceCountryDetails(countryId: EntityId, input: UpdateCountryDetailsInput): TimelineEvent | null {
+        if (currentEventId.value) throw new Error('请先回到该年份末再修改国家资料');
+        const commit = commitCountryDetails({
+            ...input,
+            project: project.value,
+            branchId: activeBranchId.value,
+            at: currentDate.value,
+            countryId,
+        });
+        project.value = commit.project;
+        return commit.event;
     }
 
     function setCountryArchiveStatus(countryId: EntityId, archived: boolean): void {

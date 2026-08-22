@@ -39,6 +39,7 @@ const FACILITY_KINDS = new Set(['city', 'capital', 'ruin', 'fortress']);
 const PATH_KINDS = new Set(['road', 'trade-route', 'sea-route', 'river', 'border-note']);
 const CHANGE_TYPES = new Set([
     'territory-overlay',
+    'country-name-set',
     'facility-upsert',
     'facility-remove',
     'path-upsert',
@@ -310,6 +311,10 @@ function validateWorldChange(
             validatePointArray(value.stroke, `${path}.stroke`, issues);
             validateCompressedCells(value.affectedCells, `${path}.affectedCells`, issues);
             break;
+        case 'country-name-set':
+            validateRequiredString(value.countryId, `${path}.countryId`, issues);
+            validateRequiredString(value.name, `${path}.name`, issues);
+            break;
         case 'facility-upsert':
             validateFacility(value.facility, `${path}.facility`, issues);
             break;
@@ -374,6 +379,11 @@ function validateEvent(
                 && !knownCountryIds.has(change.targetCountryId)) {
                 addIssue(issues, `${path}.changes[${index}].targetCountryId`, '引用了不存在的国家');
             }
+            if (isRecord(change) && change.type === 'country-name-set'
+                && typeof change.countryId === 'string'
+                && !knownCountryIds.has(change.countryId)) {
+                addIssue(issues, `${path}.changes[${index}].countryId`, '引用了不存在的国家');
+            }
         });
     }
     return id;
@@ -411,6 +421,9 @@ export function validateWorldProject(value: unknown): ProjectValidationResult {
                 countryIds.add(country.id);
             }
             validateRequiredString(country.name, `${path}.name`, issues);
+            if (country.initialName !== undefined) {
+                validateRequiredString(country.initialName, `${path}.initialName`, issues);
+            }
             if (typeof country.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(country.color)) {
                 addIssue(issues, `${path}.color`, '必须是 #RRGGBB 颜色');
             }
