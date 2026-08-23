@@ -30,7 +30,9 @@ describe('facility history', () => {
         expect(() => appendFacility({ ...base, name: ' ' })).toThrow('不能为空');
         expect(() => appendFacility({ ...base, position: { u: 1.1, v: 0.5 } })).toThrow('归一化范围');
         expect(() => appendFacility({ ...base, color: 'red' })).toThrow('#RRGGBB');
-        expect(() => appendFacility({ ...base, size: 0.2 })).toThrow('0.3 到 3');
-        expect(() => appendFacility({ ...base, size: 4 })).toThrow('0.3 到 3');
+        expect(() => appendFacility({ ...base, size: 0 })).toThrow('大于 0');
+        expect(() => appendFacility({ ...base, size: -1 })).toThrow('大于 0');
+        expect(() => appendFacility({ ...base, size: Number.POSITIVE_INFINITY })).toThrow('有限数值');
+        expect(appendFacility({ ...base, size: 100 }).facility.size).toBe(100);
     });
 });

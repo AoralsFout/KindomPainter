@@ -10,7 +10,7 @@ describe('editor store', () => {
     it('starts in non-mutating browse mode', () => {
         const store = useEditorStore();
         expect(store.activeTool).toBe('cursor');
-        expect(store.facility.size).toBe(0.7);
+        expect(store.facility.size).toBe(0.35);
     });
 
     it('selects the territory tool without country brush parameters', () => {

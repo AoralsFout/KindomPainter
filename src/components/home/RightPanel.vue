@@ -103,7 +103,7 @@ const annotationNotesDraft = ref('');
 const annotationSizeDraft = ref(1);
 const annotationEditStatus = ref('');
 const annotationEditError = ref('');
-const facilitySizeDraft = ref(0.7);
+const facilitySizeDraft = ref(0.35);
 const facilityEditStatus = ref('');
 const facilityEditError = ref('');
 const foundationDate = computed(() => {
@@ -196,7 +196,7 @@ watch([selectedAnnotationId, currentDate, currentEventId], () => {
 }, { immediate: true });
 
 watch([selectedFacilityId, currentDate, currentEventId], () => {
-    facilitySizeDraft.value = selectedFacilityAppearance.value?.size ?? 0.7;
+    facilitySizeDraft.value = selectedFacilityAppearance.value?.size ?? 0.35;
     facilityEditStatus.value = '';
     facilityEditError.value = '';
 }, { immediate: true });
@@ -507,10 +507,10 @@ function retainHistoryAndApply(): void {
                     <p>{{ selectedFacility.notes || '暂无备注' }}</p>
                 </section>
                 <form class="country-details-form" @submit.prevent="saveFacilitySize">
-                    <label class="slider-field compact-slider">
-                        <span>图标大小</span>
-                        <input v-model.number="facilitySizeDraft" type="range" min="0.3" max="3" step="0.05" aria-label="检查器设施大小" />
-                        <output>{{ facilitySizeDraft.toFixed(2) }}×</output>
+                    <label class="stacked-field">
+                        <span>图标大小（倍率）</span>
+                        <input v-model.number="facilitySizeDraft" type="number" step="any" inputmode="decimal" aria-label="检查器设施大小" />
+                        <small>可输入任意大于 0 的数值</small>
                     </label>
                     <p v-if="facilityEditError" class="message error" role="alert">{{ facilityEditError }}</p>
                     <p v-if="facilityEditStatus" class="message success" role="status">{{ facilityEditStatus }}</p>
@@ -676,10 +676,10 @@ function retainHistoryAndApply(): void {
                         <input v-model="editorStore.facility.color" type="color" class="color-input" aria-label="设施颜色" />
                         <span class="prop-value">{{ editorStore.facility.color }}</span>
                     </label>
-                    <label class="slider-field compact-slider">
-                        <span>图标大小</span>
-                        <input v-model.number="editorStore.facility.size" type="range" min="0.3" max="3" step="0.05" aria-label="设施大小" />
-                        <output>{{ editorStore.facility.size.toFixed(2) }}×</output>
+                    <label class="stacked-field">
+                        <span>图标大小（倍率）</span>
+                        <input v-model.number="editorStore.facility.size" type="number" step="any" inputmode="decimal" aria-label="设施大小" />
+                        <small>可输入任意大于 0 的数值</small>
                     </label>
                     <section class="facility-presets" aria-label="设施图标与预设">
                         <div v-for="category in FACILITY_PRESET_CATEGORIES" :key="category" class="facility-preset-group">

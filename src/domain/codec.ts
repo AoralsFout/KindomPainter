@@ -255,7 +255,9 @@ function validateFacility(
     if (value.color !== undefined && (typeof value.color !== 'string' || !/^#[0-9a-f]{6}$/iu.test(value.color))) {
         addIssue(issues, `${path}.color`, '设施颜色必须是 #RRGGBB');
     }
-    if (value.size !== undefined) validateFiniteNumber(value.size, `${path}.size`, issues, { min: 0.3, max: 3 });
+    if (value.size !== undefined && (typeof value.size !== 'number' || !Number.isFinite(value.size) || value.size <= 0)) {
+        addIssue(issues, `${path}.size`, '设施大小必须是大于 0 的有限数字');
+    }
     validateOptionalString(value.notes, `${path}.notes`, issues);
 }
 
