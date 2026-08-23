@@ -29,13 +29,17 @@ const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
         <div class="home-userinterface">
             <TopBar class="ui-top" />
             <div class="ui-mid" :class="{ 'left-collapsed': leftPanelCollapsed, 'right-collapsed': rightPanelCollapsed }">
-                <LeftPanel v-show="!leftPanelCollapsed" class="ui-left" />
+                <div class="panel-slot ui-left" :class="{ collapsed: leftPanelCollapsed }" :aria-hidden="leftPanelCollapsed">
+                    <LeftPanel class="side-panel" />
+                </div>
                 <div class="ui-center"></div>
-                <RightPanel v-show="!rightPanelCollapsed" class="ui-right" />
+                <div class="panel-slot ui-right" :class="{ collapsed: rightPanelCollapsed }" :aria-hidden="rightPanelCollapsed">
+                    <RightPanel class="side-panel" />
+                </div>
             </div>
             <EditorToolbar class="ui-bottom" />
-            <button class="panel-toggle left-toggle" :class="{ collapsed: leftPanelCollapsed }" type="button" :title="leftPanelCollapsed ? '展开左栏' : '收起左栏'" @click="editorStore.toggleLeftPanel">{{ leftPanelCollapsed ? '›' : '‹' }}</button>
-            <button class="panel-toggle right-toggle" :class="{ collapsed: rightPanelCollapsed }" type="button" :title="rightPanelCollapsed ? '展开右栏' : '收起右栏'" @click="editorStore.toggleRightPanel">{{ rightPanelCollapsed ? '‹' : '›' }}</button>
+            <button class="panel-toggle left-toggle" :class="{ collapsed: leftPanelCollapsed }" type="button" :aria-label="leftPanelCollapsed ? '展开左栏' : '收起左栏'" :title="leftPanelCollapsed ? '展开左栏' : '收起左栏'" @click="editorStore.toggleLeftPanel">{{ leftPanelCollapsed ? '›' : '‹' }}</button>
+            <button class="panel-toggle right-toggle" :class="{ collapsed: rightPanelCollapsed }" type="button" :aria-label="rightPanelCollapsed ? '展开右栏' : '收起右栏'" :title="rightPanelCollapsed ? '展开右栏' : '收起右栏'" @click="editorStore.toggleRightPanel">{{ rightPanelCollapsed ? '‹' : '›' }}</button>
         </div>
 
         <CountryCreationDialog />
@@ -69,16 +73,63 @@ const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
 
 .ui-mid {
     display: grid;
-    grid-template-columns: 20vw auto 20vw;
+    grid-template-columns: 20vw minmax(0, 1fr) 20vw;
     min-height: 0;
+    transition: grid-template-columns .24s cubic-bezier(.4, 0, .2, 1);
 }
 
-.ui-mid.left-collapsed { grid-template-columns: 0 auto 20vw; }
-.ui-mid.right-collapsed { grid-template-columns: 20vw auto 0; }
-.ui-mid.left-collapsed.right-collapsed { grid-template-columns: 0 auto 0; }
+.ui-mid.left-collapsed { grid-template-columns: 0 minmax(0, 1fr) 20vw; }
+.ui-mid.right-collapsed { grid-template-columns: 20vw minmax(0, 1fr) 0; }
+.ui-mid.left-collapsed.right-collapsed { grid-template-columns: 0 minmax(0, 1fr) 0; }
 
 .ui-center {
+    grid-column: 2;
     min-width: 0;
+}
+
+.panel-slot {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ui-left {
+    grid-column: 1;
+    justify-content: flex-start;
+}
+
+.ui-right {
+    grid-column: 3;
+    justify-content: flex-end;
+}
+
+.side-panel {
+    width: 20vw;
+    height: 100%;
+    flex: none;
+    box-sizing: border-box;
+    opacity: 1;
+    transform: translateX(0);
+    transition: opacity .18s ease, transform .24s cubic-bezier(.4, 0, .2, 1), visibility 0s;
+}
+
+.panel-slot.collapsed {
+    pointer-events: none;
+}
+
+.ui-left.collapsed .side-panel {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateX(-100%);
+    transition: opacity .18s ease, transform .24s cubic-bezier(.4, 0, .2, 1), visibility 0s .24s;
+}
+
+.ui-right.collapsed .side-panel {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateX(100%);
+    transition: opacity .18s ease, transform .24s cubic-bezier(.4, 0, .2, 1), visibility 0s .24s;
 }
 
 /* 面板区域重新接收鼠标事件 */
@@ -90,14 +141,6 @@ const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
 .ui-top,
 .ui-bottom {
     pointer-events: none;
-}
-
-.ui-left {
-    min-height: 0;
-}
-
-.ui-right {
-    min-height: 0;
 }
 
 .panel-toggle {
@@ -113,6 +156,7 @@ const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
     pointer-events: auto;
     cursor: pointer;
     transform: translateY(-50%);
+    transition: left .24s cubic-bezier(.4, 0, .2, 1), right .24s cubic-bezier(.4, 0, .2, 1), background .15s ease;
 }
 .left-toggle { left: 20vw; border-radius: 0 .4rem .4rem 0; }
 .left-toggle.collapsed { left: 0; }

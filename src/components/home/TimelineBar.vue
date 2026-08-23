@@ -88,7 +88,7 @@ watch([currentDate, pixelsPerYear], async () => {
 </template>
 
 <style scoped>
-.timeline-bar { position: fixed; right: 2vw; bottom: 4.7vw; left: 2vw; z-index: 20; display: flex; flex-direction: column; gap: .35rem; padding: .45rem .6rem; border-radius: .65rem; box-shadow: 0 .4rem 1rem rgb(15 23 42 / 16%); pointer-events: auto; transition: left .18s ease, right .18s ease; }
+.timeline-bar { position: fixed; right: 2vw; bottom: 4.7vw; left: 2vw; z-index: 20; display: flex; flex-direction: column; gap: .35rem; padding: .45rem .6rem; border-radius: .65rem; box-shadow: 0 .4rem 1rem rgb(15 23 42 / 16%); pointer-events: auto; transition: left .24s cubic-bezier(.4, 0, .2, 1), right .24s cubic-bezier(.4, 0, .2, 1); }
 .timeline-bar.left-expanded { left: 22vw; }
 .timeline-bar.right-expanded { right: 22vw; }
 .timeline-controls { display: flex; gap: .45rem; align-items: center; min-width: 0; color: #374151; font-size: .68rem; }
