@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useEditorStore } from '@/stores/editor';
 import { useProjectStore } from '@/stores/project';
@@ -21,6 +21,8 @@ const activeCountries = computed(() => project.value.countries.filter((country) 
 const archivedCountries = computed(() => project.value.countries.filter((country) => country.archived));
 const timelineEvents = computed(() => sortTimelineEvents(activeBranch.value?.events ?? []));
 const countryNames = useCountryNamesAtCursor();
+type LeftPanelTab = 'world' | 'history';
+const activeTab = ref<LeftPanelTab>('world');
 
 function beginCountryCreation(): void {
     overlayStore.cancelOverlay();
@@ -50,84 +52,79 @@ function jumpToEvent(eventId: string): void {
 
 <template>
     <aside class="left-panel panel">
-        <header class="panel-header">
-            <h2>世界</h2>
-            <span class="year-label">{{ currentDate.year }} 年</span>
-        </header>
-
-        <section class="world-card">
-            <span class="section-caption">当前项目</span>
-            <strong class="project-name">{{ project.name }}</strong>
-        </section>
-
-        <section class="tree-section">
-            <h3>世界线</h3>
-            <button v-for="branch in project.branches" :key="branch.id" type="button" class="tree-item"
-                :class="{ active: branch.id === activeBranchId }" @click="projectStore.selectBranch(branch.id)">
-                <span class="branch-dot"></span>
-                <span>{{ branch.name }}</span>
-                <small>{{ branch.events.length }} 个事件</small>
+        <nav class="panel-tabs" aria-label="左侧面板">
+            <button type="button" :class="{ active: activeTab === 'world' }" @click="activeTab = 'world'">
+                世界
             </button>
-        </section>
+            <button type="button" :class="{ active: activeTab === 'history' }" @click="activeTab = 'history'">
+                历史 <span class="tab-count">{{ timelineEvents.length }}</span>
+            </button>
+        </nav>
 
-        <section class="tree-section country-section">
-            <div class="section-title-row">
-                <h3>国家</h3>
-                <button
-                    class="section-action"
-                    type="button"
-                    :disabled="countryCreationStore.isActive"
-                    @click="beginCountryCreation"
-                >
-                    + 新建
+        <div v-if="activeTab === 'world'" class="panel-page world-page">
+            <header class="panel-header">
+                <h2>世界</h2>
+                <span class="year-label">{{ currentDate.year }} 年</span>
+            </header>
+
+            <section class="world-card">
+                <span class="section-caption">当前项目</span>
+                <strong class="project-name">{{ project.name }}</strong>
+            </section>
+
+            <section class="tree-section">
+                <h3>世界线</h3>
+                <button v-for="branch in project.branches" :key="branch.id" type="button" class="tree-item"
+                    :class="{ active: branch.id === activeBranchId }" @click="projectStore.selectBranch(branch.id)">
+                    <span class="branch-dot"></span>
+                    <span>{{ branch.name }}</span>
+                    <small>{{ branch.events.length }} 个事件</small>
                 </button>
-            </div>
-            <div v-if="project.countries.length === 0" class="empty-tip compact">
-                <p class="tip-main">尚未创建国家</p>
-                <p class="tip-sub">国家会在首次领土覆盖确认后出现在这里</p>
-                <button
-                    class="primary-btn"
-                    type="button"
-                    :disabled="countryCreationStore.isActive"
-                    @click="beginCountryCreation"
-                >
-                    {{ countryCreationStore.isActive ? '正在创建国家' : '准备创建第一个国家' }}
-                </button>
-            </div>
-            <template v-else>
-                <button
-                    type="button"
-                    class="tree-item unclaimed-item"
-                    :disabled="countryCreationStore.isActive || overlayStore.phase !== 'idle'"
-                    @click="beginUnclaimedOverlay"
-                >
-                    <span class="country-dot unclaimed-dot"></span>
-                    <span>无主之地</span>
-                    <small>圈选放弃</small>
-                </button>
-                <p v-if="activeCountries.length === 0" class="archived-only-tip">
-                    没有活跃国家；可从归档区恢复
-                </p>
-                <button
-                    v-for="country in activeCountries"
-                    :key="country.id"
-                    type="button"
-                    class="tree-item"
-                    :class="{ active: country.id === selectedCountryId }"
-                    :disabled="countryCreationStore.isActive"
-                    :aria-pressed="country.id === selectedCountryId"
-                    @click="selectCountry(country.id)"
-                >
-                    <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
-                    <span>{{ countryNames.get(country.id) }}</span>
-                </button>
-                <details v-if="archivedCountries.length > 0" class="archived-section" open>
-                    <summary>已归档（{{ archivedCountries.length }}）</summary>
+            </section>
+
+            <section class="tree-section country-section">
+                <div class="section-title-row">
+                    <h3>国家</h3>
                     <button
-                        v-for="country in archivedCountries"
+                        class="section-action"
+                        type="button"
+                        :disabled="countryCreationStore.isActive"
+                        @click="beginCountryCreation"
+                    >
+                        + 新建
+                    </button>
+                </div>
+                <div v-if="project.countries.length === 0" class="empty-tip compact">
+                    <p class="tip-main">尚未创建国家</p>
+                    <p class="tip-sub">国家会在首次领土覆盖确认后出现在这里</p>
+                    <button
+                        class="primary-btn"
+                        type="button"
+                        :disabled="countryCreationStore.isActive"
+                        @click="beginCountryCreation"
+                    >
+                        {{ countryCreationStore.isActive ? '正在创建国家' : '准备创建第一个国家' }}
+                    </button>
+                </div>
+                <template v-else>
+                    <button
+                        type="button"
+                        class="tree-item unclaimed-item"
+                        :disabled="countryCreationStore.isActive || overlayStore.phase !== 'idle'"
+                        @click="beginUnclaimedOverlay"
+                    >
+                        <span class="country-dot unclaimed-dot"></span>
+                        <span>无主之地</span>
+                        <small>圈选放弃</small>
+                    </button>
+                    <p v-if="activeCountries.length === 0" class="archived-only-tip">
+                        没有活跃国家；可从归档区恢复
+                    </p>
+                    <button
+                        v-for="country in activeCountries"
                         :key="country.id"
                         type="button"
-                        class="tree-item archived-item"
+                        class="tree-item"
                         :class="{ active: country.id === selectedCountryId }"
                         :disabled="countryCreationStore.isActive"
                         :aria-pressed="country.id === selectedCountryId"
@@ -135,27 +132,48 @@ function jumpToEvent(eventId: string): void {
                     >
                         <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
                         <span>{{ countryNames.get(country.id) }}</span>
-                        <small>已归档</small>
                     </button>
-                </details>
-            </template>
-        </section>
+                    <details v-if="archivedCountries.length > 0" class="archived-section" open>
+                        <summary>已归档（{{ archivedCountries.length }}）</summary>
+                        <button
+                            v-for="country in archivedCountries"
+                            :key="country.id"
+                            type="button"
+                            class="tree-item archived-item"
+                            :class="{ active: country.id === selectedCountryId }"
+                            :disabled="countryCreationStore.isActive"
+                            :aria-pressed="country.id === selectedCountryId"
+                            @click="selectCountry(country.id)"
+                        >
+                            <span class="country-dot" :style="{ backgroundColor: country.color }"></span>
+                            <span>{{ countryNames.get(country.id) }}</span>
+                            <small>已归档</small>
+                        </button>
+                    </details>
+                </template>
+            </section>
+        </div>
 
-        <section class="tree-section event-section">
-            <h3>历史事件（{{ timelineEvents.length }}）</h3>
-            <p v-if="timelineEvents.length === 0" class="archived-only-tip">尚无历史事件</p>
-            <button
-                v-for="event in timelineEvents"
-                :key="event.id"
-                type="button"
-                class="tree-item event-item"
-                :class="{ active: event.id === currentEventId }"
-                @click="jumpToEvent(event.id)"
-            >
-                <span class="event-year">{{ Math.max(0, event.at.year) }}</span>
-                <span>{{ event.revision ? `[修订] ${event.title}` : event.title }}</span>
-            </button>
-        </section>
+        <div v-else class="panel-page history-page">
+            <header class="panel-header">
+                <h2>历史事件</h2>
+                <span class="year-label">{{ timelineEvents.length }} 项</span>
+            </header>
+            <div class="event-scroll" tabindex="0" aria-label="历史事件列表">
+                <p v-if="timelineEvents.length === 0" class="archived-only-tip">尚无历史事件</p>
+                <button
+                    v-for="event in timelineEvents"
+                    :key="event.id"
+                    type="button"
+                    class="tree-item event-item"
+                    :class="{ active: event.id === currentEventId }"
+                    @click="jumpToEvent(event.id)"
+                >
+                    <span class="event-year">{{ Math.max(0, event.at.year) }}</span>
+                    <span>{{ event.revision ? `[修订] ${event.title}` : event.title }}</span>
+                </button>
+            </div>
+        </div>
     </aside>
 </template>
 
@@ -163,10 +181,78 @@ function jumpToEvent(eventId: string): void {
 .left-panel {
     display: flex;
     flex-direction: column;
-    gap: 0.9vw;
-    padding: 1vw;
-    overflow-y: auto;
+    gap: 0.7vw;
+    padding: 0.8vw 1vw 1vw;
+    overflow: hidden;
     border-radius: 0 0.6vw 0.6vw 0;
+}
+
+.panel-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.25vw;
+    flex: none;
+}
+
+.panel-tabs button {
+    padding: 0.38vw 0.2vw;
+    border: 1px solid transparent;
+    border-radius: 0.4vw;
+    color: #6b7280;
+    background: transparent;
+    font-size: 0.68vw;
+    cursor: pointer;
+}
+
+.panel-tabs button.active {
+    color: #244f9d;
+    border-color: rgb(63 111 216 / 22%);
+    background: rgb(63 111 216 / 9%);
+}
+
+.tab-count {
+    display: inline-grid;
+    min-width: 1.1vw;
+    height: 1.1vw;
+    margin-left: 0.2vw;
+    place-items: center;
+    border-radius: 999px;
+    color: #52647c;
+    background: rgb(100 116 139 / 12%);
+    font-size: 0.58vw;
+}
+
+.panel-page {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.9vw;
+}
+
+.world-page,
+.event-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: rgb(100 116 139 / 45%) transparent;
+    scrollbar-width: thin;
+}
+
+.event-scroll {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.4vw;
+    padding-right: 0.2vw;
+}
+
+.world-page::-webkit-scrollbar,
+.event-scroll::-webkit-scrollbar { width: 0.45rem; }
+.world-page::-webkit-scrollbar-thumb,
+.event-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgb(100 116 139 / 45%);
 }
 
 .year-label,
@@ -306,11 +392,6 @@ function jumpToEvent(eventId: string): void {
 
 .archived-item.active {
     opacity: 1;
-}
-
-.event-section {
-    padding-top: 0.5vw;
-    border-top: 1px solid rgb(0 0 0 / 8%);
 }
 
 .event-item {
