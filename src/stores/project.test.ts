@@ -61,6 +61,30 @@ describe('project store', () => {
         expect(() => store.jumpToEvent('event:future')).toThrow('当前世界线不存在事件');
     });
 
+    it('creates, switches and renames a branch from the exact cursor', () => {
+        const store = useProjectStore();
+        store.replaceProject(makeEmptyProjectFixture({ branches: [{
+            id: 'branch:root', name: '主线', events: [
+                { id: 'event:a', at: { year: 10 }, order: 0, title: '分叉事件', tags: [], relatedCountryIds: [], changes: [] },
+            ],
+        }] }));
+        store.jumpToEvent('event:a');
+
+        const branch = store.createBranchFromCursor('另一种未来', 'branch:future');
+
+        expect(branch.parent).toEqual({
+            branchId: 'branch:root',
+            forkAt: { year: 10 },
+            forkAfterEventId: 'event:a',
+        });
+        expect(store.activeBranchId).toBe('branch:future');
+        expect(store.visibleEvents.map(({ id }) => id)).toEqual(['event:a']);
+        expect(store.project.branches[0]!.events).toHaveLength(1);
+
+        store.renameActiveBranch('新未来');
+        expect(store.activeBranch?.name).toBe('新未来');
+    });
+
     it('does not change context when a branch or date is invalid', () => {
         const store = useProjectStore();
         const originalBranchId = store.activeBranchId;

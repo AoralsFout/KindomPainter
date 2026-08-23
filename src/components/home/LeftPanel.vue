@@ -16,7 +16,7 @@ const projectStore = useProjectStore();
 const countryCreationStore = useCountryCreationStore();
 const countrySelectionStore = useCountrySelectionStore();
 const overlayStore = useTerritoryOverlayStore();
-const { project, activeBranchId, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
+const { project, activeBranchId, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
 const { selectedCountryId } = storeToRefs(countrySelectionStore);
 const activeCountries = computed(() => project.value.countries.filter((country) => !country.archived));
 const archivedCountries = computed(() => project.value.countries.filter((country) => country.archived));
@@ -24,6 +24,13 @@ const timelineEvents = computed(() => sortTimelineEvents(visibleEvents.value));
 const countryNames = useCountryNamesAtCursor();
 type LeftPanelTab = 'world' | 'history';
 const activeTab = ref<LeftPanelTab>('world');
+const branchFormMode = ref<'create' | 'rename' | null>(null);
+const branchNameDraft = ref('');
+const branchFormError = ref('');
+const branchForkLabel = computed(() => {
+    const event = visibleEvents.value.find((item) => item.id === currentEventId.value);
+    return event ? `${event.at.year} 年 · ${event.title}之后` : `${currentDate.value.year} 年末`;
+});
 
 function beginCountryCreation(): void {
     overlayStore.cancelOverlay();
@@ -53,6 +60,34 @@ function jumpToEvent(eventId: string): void {
 function branchEventCount(branchId: string): number {
     return countOwnAndInheritedEvents(project.value, branchId).total;
 }
+
+function beginCreateBranch(): void {
+    branchFormMode.value = 'create';
+    branchNameDraft.value = `${activeBranch.value?.name ?? '世界线'}分支`;
+    branchFormError.value = '';
+}
+
+function beginRenameBranch(): void {
+    if (!activeBranch.value) return;
+    branchFormMode.value = 'rename';
+    branchNameDraft.value = activeBranch.value.name;
+    branchFormError.value = '';
+}
+
+function closeBranchForm(): void {
+    branchFormMode.value = null;
+    branchFormError.value = '';
+}
+
+function submitBranchForm(): void {
+    try {
+        if (branchFormMode.value === 'create') projectStore.createBranchFromCursor(branchNameDraft.value);
+        else if (branchFormMode.value === 'rename') projectStore.renameActiveBranch(branchNameDraft.value);
+        closeBranchForm();
+    } catch (error) {
+        branchFormError.value = error instanceof Error ? error.message : '世界线操作失败';
+    }
+}
 </script>
 
 <template>
@@ -78,13 +113,32 @@ function branchEventCount(branchId: string): number {
             </section>
 
             <section class="tree-section">
-                <h3>世界线</h3>
+                <div class="section-title-row">
+                    <h3>世界线</h3>
+                    <button class="section-action" type="button" @click="beginCreateBranch">+ 分支</button>
+                </div>
                 <button v-for="branch in project.branches" :key="branch.id" type="button" class="tree-item"
                     :class="{ active: branch.id === activeBranchId }" @click="projectStore.selectBranch(branch.id)">
                     <span class="branch-dot"></span>
                     <span>{{ branch.name }}</span>
                     <small>{{ branchEventCount(branch.id) }} 个事件</small>
                 </button>
+                <button class="branch-rename-action" type="button" @click="beginRenameBranch">
+                    重命名当前世界线
+                </button>
+                <form v-if="branchFormMode" class="branch-form" @submit.prevent="submitBranchForm">
+                    <strong>{{ branchFormMode === 'create' ? '创建分支世界线' : '重命名世界线' }}</strong>
+                    <p v-if="branchFormMode === 'create'">从 {{ branchForkLabel }} 分叉；原世界线不会改变。</p>
+                    <label>
+                        <span>世界线名称</span>
+                        <input v-model="branchNameDraft" maxlength="80" autocomplete="off" aria-label="世界线名称" @keydown.esc.prevent="closeBranchForm" />
+                    </label>
+                    <p v-if="branchFormError" class="branch-error" role="alert">{{ branchFormError }}</p>
+                    <div class="branch-form-actions">
+                        <button class="primary-btn" type="submit">{{ branchFormMode === 'create' ? '创建并切换' : '保存名称' }}</button>
+                        <button class="ghost-btn" type="button" @click="closeBranchForm">取消</button>
+                    </div>
+                </form>
             </section>
 
             <section class="tree-section country-section">
@@ -313,6 +367,41 @@ function branchEventCount(branchId: string): number {
     color: #9ca3af;
     cursor: default;
 }
+
+.branch-rename-action {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    color: #64748b;
+    background: transparent;
+    font-size: 0.62vw;
+    cursor: pointer;
+}
+
+.branch-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45vw;
+    padding: 0.65vw;
+    border: 1px solid rgb(63 111 216 / 24%);
+    border-radius: 0.5vw;
+    color: #374151;
+    background: rgb(255 255 255 / 76%);
+}
+
+.branch-form strong { color: #244f9d; font-size: 0.72vw; }
+.branch-form p { margin: 0; color: #6b7280; font-size: 0.62vw; line-height: 1.45; }
+.branch-form label { display: flex; flex-direction: column; gap: 0.25vw; font-size: 0.62vw; }
+.branch-form input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.38vw 0.45vw;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.35vw;
+    font-size: 0.68vw;
+}
+.branch-form .branch-error { color: #9f2d2d; }
+.branch-form-actions { display: flex; gap: 0.35vw; }
 
 .tree-item {
     display: grid;

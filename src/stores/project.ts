@@ -17,6 +17,7 @@ import {
 } from '@/domain/territoryOverlayEvent';
 import { appendEventRevision, type AppendEventRevisionInput } from '@/domain/eventRevision';
 import { resolveVisibleBranchEvents } from '@/domain/branchVisibility';
+import { createBranch, renameBranch } from '@/domain/branchManagement';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -83,6 +84,28 @@ export const useProjectStore = defineStore('project', () => {
         pauseTimeline();
         activeBranchId.value = branchId;
         currentEventId.value = null;
+    }
+
+    function createBranchFromCursor(name: string, branchId?: EntityId): import('@/domain/model').WorldBranch {
+        const source = activeBranch.value;
+        if (!source) throw new Error('当前没有可用的源分支');
+        const result = createBranch({
+            project: project.value,
+            sourceBranchId: source.id,
+            forkAt: currentDate.value,
+            ...(currentEventId.value ? { forkAfterEventId: currentEventId.value } : {}),
+            name,
+            ...(branchId ? { branchId } : {}),
+        });
+        project.value = result.project;
+        activeBranchId.value = result.branch.id;
+        return result.branch;
+    }
+
+    function renameActiveBranch(name: string): void {
+        const branch = activeBranch.value;
+        if (!branch) throw new Error('当前没有可重命名的分支');
+        project.value = renameBranch(project.value, branch.id, name);
     }
 
     function setCurrentDate(date: WorldDate): void {
@@ -230,6 +253,8 @@ export const useProjectStore = defineStore('project', () => {
         createNewProject,
         replaceTerrainConfig,
         selectBranch,
+        createBranchFromCursor,
+        renameActiveBranch,
         setCurrentDate,
         jumpToEvent,
         stepTimeline,
