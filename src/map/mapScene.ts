@@ -30,6 +30,7 @@ import type { WorldPath } from '@/domain/model';
 import { WorldPathLayer } from './worldPathLayer';
 import { AnnotationLayer } from './annotationLayer';
 import type { WorldAnnotation } from '@/domain/model';
+import { validateMapExportOptions, type MapExportOptions } from './mapExport';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -65,6 +66,7 @@ export class MapScene {
     private readonly annotationLayer: AnnotationLayer;
     private readonly waterGeometry: THREE.PlaneGeometry;
     private readonly waterMaterial: THREE.MeshStandardMaterial;
+    private readonly water: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
     private readonly skyTexture: THREE.CanvasTexture;
     private readonly resizeObserver: ResizeObserver;
     private terrainPickMarkerGeometry: THREE.SphereGeometry | null = null;
@@ -148,10 +150,10 @@ export class MapScene {
             metalness: 0.05,
             depthWrite: false,
         });
-        const water = new THREE.Mesh(this.waterGeometry, this.waterMaterial);
-        water.position.y = 0.0001;
-        water.renderOrder = 1;
-        this.scene.add(water);
+        this.water = new THREE.Mesh(this.waterGeometry, this.waterMaterial);
+        this.water.position.y = 0.0001;
+        this.water.renderOrder = 1;
+        this.scene.add(this.water);
 
         this.cameraController = new MapCameraController(this.camera);
         this.inputController = new MapInputController(canvas, this.cameraController);
@@ -256,6 +258,42 @@ export class MapScene {
 
     clearTerrainPickDebug(): void {
         if (this.terrainPickMarker) this.terrainPickMarker.visible = false;
+    }
+
+    async exportPng(rawOptions: MapExportOptions): Promise<Blob> {
+        if (this.disposed) throw new Error('地图场景已关闭');
+        const options = validateMapExportOptions(rawOptions);
+        const contentLayers = [
+            this.territoryOwnershipLayer.group,
+            this.countryLabelLayer.group,
+            this.facilityLayer.group,
+            this.worldPathLayer.group,
+            this.annotationLayer.group,
+            this.territoryPreviewLayer.group,
+            this.territoryStrokeLayer.line,
+        ];
+        const previousVisibility = contentLayers.map((layer) => layer.visible);
+        if (options.layers === 'terrain-only') contentLayers.forEach((layer) => { layer.visible = false; });
+        const previousPixelRatio = this.renderer.getPixelRatio();
+        const previousWidth = this.container.clientWidth || 1;
+        const previousHeight = this.container.clientHeight || 1;
+        this.renderer.setPixelRatio(1);
+        this.renderer.setSize(options.width, options.height, false);
+        this.camera.aspect = options.width / options.height;
+        this.camera.updateProjectionMatrix();
+        this.renderer.render(this.scene, this.camera);
+        try {
+            return await new Promise<Blob>((resolve, reject) => this.renderer.domElement.toBlob(
+                (blob) => blob ? resolve(blob) : reject(new Error('浏览器无法生成 PNG')),
+                'image/png',
+            ));
+        } finally {
+            contentLayers.forEach((layer, index) => { layer.visible = previousVisibility[index]!; });
+            this.renderer.setPixelRatio(previousPixelRatio);
+            this.renderer.setSize(previousWidth, previousHeight, false);
+            this.camera.aspect = previousWidth / previousHeight;
+            this.camera.updateProjectionMatrix();
+        }
     }
 
     dispose(): void {

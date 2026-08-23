@@ -12,7 +12,9 @@ import { useTimelineKeyboard } from '@/composables/useTimelineKeyboard';
 import { useToolKeyboard } from '@/composables/useToolKeyboard';
 import { useEditorStore } from '@/stores/editor';
 import { storeToRefs } from 'pinia';
+import { ref } from 'vue';
 import { useProjectPersistence } from '@/composables/useProjectPersistence';
+import type { MapExportOptions } from '@/map/mapExport';
 
 useTerritoryDerivedStore().start();
 useTimelineKeyboard();
@@ -20,16 +22,22 @@ useToolKeyboard();
 useProjectPersistence();
 const editorStore = useEditorStore();
 const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
+const mapCanvas = ref<InstanceType<typeof MapCanvas> | null>(null);
+
+async function handlePngExport(request: { options: MapExportOptions; complete: (blob?: Blob, error?: unknown) => void }): Promise<void> {
+    try { request.complete(await mapCanvas.value?.exportPng(request.options)); }
+    catch (error) { request.complete(undefined, error); }
+}
 </script>
 
 <template>
     <div class="home-container">
         <!-- 三维地图画布(最底层) -->
-        <MapCanvas class="home-canvas" />
+        <MapCanvas ref="mapCanvas" class="home-canvas" />
 
         <!-- 编辑器覆盖层:上 = 标题栏,中 = 左右面板,下 = 工具栏 -->
         <div class="home-userinterface">
-            <TopBar class="ui-top" />
+            <TopBar class="ui-top" @export-png="handlePngExport" />
             <div class="ui-mid" :class="{ 'left-collapsed': leftPanelCollapsed, 'right-collapsed': rightPanelCollapsed }">
                 <div class="panel-slot ui-left" :class="{ collapsed: leftPanelCollapsed }" :aria-hidden="leftPanelCollapsed">
                     <LeftPanel class="side-panel" />

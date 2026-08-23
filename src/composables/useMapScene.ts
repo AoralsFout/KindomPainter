@@ -16,6 +16,7 @@ import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
 import { replayCountryNames } from '@/domain/countryNameHistory';
 import { replayWorldContent } from '@/domain/contentReplay';
 import { useContentSelectionStore } from '@/stores/contentSelection';
+import type { MapExportOptions } from '@/map/mapExport';
 
 export interface MapSceneBindings {
     terrainPickDebugAvailable: boolean;
@@ -23,6 +24,7 @@ export interface MapSceneBindings {
     terrainPickDebug: Readonly<Ref<TerrainPickResult | null>>;
     pickTerrain(clientX: number, clientY: number): TerrainPickResult | null;
     setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void;
+    exportPng(options: MapExportOptions): Promise<Blob>;
 }
 
 export function useMapScene(
@@ -167,6 +169,10 @@ export function useMapScene(
     const setTerritoryStroke = (points: readonly NormalizedPoint[], color: string): void => {
         mapScene?.setTerritoryStroke(points, color);
     };
+    const exportPng = (options: MapExportOptions): Promise<Blob> => {
+        if (!mapScene) return Promise.reject(new Error('地图尚未准备完成'));
+        return mapScene.exportPng(options);
+    };
 
     const handleTerrainPickDebug = (event: PointerEvent): void => {
         if (!terrainPickDebugEnabled.value) return;
@@ -214,5 +220,6 @@ export function useMapScene(
         terrainPickDebug: readonly(terrainPickDebug),
         pickTerrain,
         setTerritoryStroke,
+        exportPng,
     };
 }

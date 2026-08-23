@@ -4,6 +4,11 @@ import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 import { useProjectPersistenceStore } from '@/stores/projectPersistence';
 import { useProjectStore } from '@/stores/project';
 import { createProjectFile, importProjectFile, projectFileErrorMessage } from '@/domain/projectFile';
+import { MAP_EXPORT_RESOLUTIONS, type MapExportLayerPreset, type MapExportOptions } from '@/map/mapExport';
+
+const emit = defineEmits<{
+    exportPng: [request: { options: MapExportOptions; complete: (blob?: Blob, error?: unknown) => void }];
+}>();
 
 const terrainSettings = useTerrainSettingsStore();
 const persistence = useProjectPersistenceStore();
@@ -11,6 +16,9 @@ const projectStore = useProjectStore();
 const importInput = ref<HTMLInputElement | null>(null);
 const fileStatus = ref('');
 const fileError = ref('');
+const pngResolution = ref('1920x1080');
+const pngLayers = ref<MapExportLayerPreset>('all');
+const pngStatus = ref('');
 
 function exportProject(): void {
     try {
@@ -40,6 +48,23 @@ async function importProject(event: Event): Promise<void> {
         input.value = '';
     }
 }
+
+function exportPng(): void {
+    const resolution = MAP_EXPORT_RESOLUTIONS.find((item) => `${item.width}x${item.height}` === pngResolution.value)!;
+    pngStatus.value = '正在导出 PNG';
+    emit('exportPng', {
+        options: { width: resolution.width, height: resolution.height, layers: pngLayers.value },
+        complete(blob, error) {
+            if (!blob || error) { pngStatus.value = error instanceof Error ? error.message : 'PNG 导出失败'; return; }
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url; anchor.download = `${projectStore.project.name}-地图.png`;
+            document.body.appendChild(anchor); anchor.click(); anchor.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 0);
+            pngStatus.value = `已导出 ${resolution.label} PNG`;
+        },
+    });
+}
 </script>
 
 <template>
@@ -50,9 +75,18 @@ async function importProject(event: Event): Promise<void> {
         <div class="top-actions">
             <button type="button" class="top-button" @click="exportProject">导出项目</button>
             <button type="button" class="top-button" @click="importInput?.click()">导入项目</button>
+            <select v-model="pngResolution" class="top-select" aria-label="PNG 分辨率">
+                <option v-for="resolution in MAP_EXPORT_RESOLUTIONS" :key="resolution.label" :value="`${resolution.width}x${resolution.height}`">{{ resolution.label }}</option>
+            </select>
+            <select v-model="pngLayers" class="top-select" aria-label="PNG 图层">
+                <option value="all">全部内容</option>
+                <option value="terrain-only">纯地形</option>
+            </select>
+            <button type="button" class="top-button" @click="exportPng">导出 PNG</button>
             <input ref="importInput" class="file-input" type="file" accept=".json,.kingdom.json,application/json" aria-label="选择项目文件" @change="importProject" />
             <span v-if="fileStatus" class="file-message success" role="status">{{ fileStatus }}</span>
             <span v-if="fileError" class="file-message error" role="alert" :title="fileError">导入失败</span>
+            <span v-if="pngStatus" class="file-message success" role="status">{{ pngStatus }}</span>
             <span class="save-status" :class="persistence.status" :title="persistence.error" role="status">
                 {{ persistence.label }}
             </span>
@@ -100,6 +134,15 @@ async function importProject(event: Event): Promise<void> {
     background: rgb(255 255 255 / 78%);
     font-size: 0.64vw;
     cursor: pointer;
+}
+
+.top-select {
+    padding: 0.22vw 0.35vw;
+    border: 1px solid rgb(63 111 216 / 20%);
+    border-radius: 0.35vw;
+    color: #49617f;
+    background: rgb(255 255 255 / 78%);
+    font-size: 0.62vw;
 }
 
 .file-input { display: none; }

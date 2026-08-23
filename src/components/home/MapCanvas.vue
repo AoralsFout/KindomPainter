@@ -60,6 +60,7 @@ const {
     terrainPickDebug,
     pickTerrain,
     setTerritoryStroke,
+    exportPng,
 } = useMapScene(containerRef, canvasRef);
 const drawing = useNewCountryDrawing(canvasRef, pickTerrain, setTerritoryStroke);
 const overlayDrawing = useTerritoryOverlayDrawing(canvasRef, pickTerrain, setTerritoryStroke);
@@ -258,6 +259,8 @@ watch(() => store.activeTool, (tool) => {
 watch(() => store.arrow.kind, () => clearArrowDraft());
 onMounted(() => window.addEventListener('keydown', handleContentKeydown));
 onUnmounted(() => window.removeEventListener('keydown', handleContentKeydown));
+
+defineExpose({ exportPng });
 
 function handlePointerCancel(event: PointerEvent): void {
     if (event.pointerId === selectionPointerId) selectionPointerId = null;
