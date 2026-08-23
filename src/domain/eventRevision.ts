@@ -38,7 +38,7 @@ export function appendEventRevision(input: AppendEventRevisionInput): {
     const branch = input.project.branches[branchIndex]!;
     const original = resolveVisibleBranchEvents(input.project, input.branchId)
         .find((event) => event.id === input.originalEventId);
-    if (!original) throw new Error(`被修订事件在当前分支不可见：${input.originalEventId}`);
+    if (!original) throw new Error(`被修订事件不存在或在当前分支不可见：${input.originalEventId}`);
     if (compareWorldDates(input.at, original.at) < 0) throw new RangeError('修订事件不能早于被修订事件');
     const occupiedIds = input.project.branches.flatMap((item) => item.events.map((event) => event.id));
     const eventId = input.eventId ?? createUniqueEntityId('event', occupiedIds);
