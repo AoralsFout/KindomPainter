@@ -20,6 +20,7 @@ import { resolveVisibleBranchEvents } from '@/domain/branchVisibility';
 import { createBranch, renameBranch } from '@/domain/branchManagement';
 import { TerritorySnapshotCache } from '@/territory/snapshotCache';
 import { appendFacility, type AppendFacilityInput } from '@/domain/facility';
+import { appendWorldPath, type AppendWorldPathInput } from '@/domain/path';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -272,6 +273,20 @@ export const useProjectStore = defineStore('project', () => {
         return commit.facility;
     }
 
+    function commitWorldPath(
+        input: Omit<AppendWorldPathInput, 'project' | 'branchId' | 'at'>,
+    ): import('@/domain/model').WorldPath {
+        if (currentEventId.value) throw new Error('请先回到该年份末再绘制路径');
+        const commit = appendWorldPath({
+            ...input,
+            project: project.value,
+            branchId: activeBranchId.value,
+            at: currentDate.value,
+        });
+        project.value = commit.project;
+        return commit.path;
+    }
+
     return {
         project,
         activeBranchId,
@@ -301,5 +316,6 @@ export const useProjectStore = defineStore('project', () => {
         commitTerritoryOverlay,
         commitEventRevision,
         commitFacility,
+        commitWorldPath,
     };
 });

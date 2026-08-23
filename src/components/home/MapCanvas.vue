@@ -3,6 +3,8 @@
         <canvas
             ref="canvasRef"
             class="map-canvas"
+            tabindex="0"
+            aria-label="世界地图画布"
             :class="{
                 'is-pan-tool': store.activeTool === 'cursor',
                 'is-country-drawing': countryCreationStore.phase === 'drawing' || overlayStore.phase === 'drawing',
@@ -26,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { useMapScene } from '@/composables/useMapScene';
 import { useEditorStore } from '@/stores/editor';
 import { useCountryCreationStore } from '@/stores/countryCreation';
@@ -38,8 +40,9 @@ import { useCountrySelectionStore } from '@/stores/countrySelection';
 import { territoryOwnerAtPoint } from '@/territory/territoryHitTest';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import { replayWorldContent } from '@/domain/contentReplay';
-import { facilityAtPoint } from '@/territory/contentHitTest';
+import { facilityAtPoint, pathAtPoint } from '@/territory/contentHitTest';
 import { useContentSelectionStore } from '@/stores/contentSelection';
+import { isTextEditingTarget } from '@/domain/timelineKeyboard';
 
 const containerRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -64,6 +67,33 @@ let selectionPointerId: number | null = null;
 let selectionStartX = 0;
 let selectionStartY = 0;
 let selectionMoved = false;
+let pathDraft: { u: number; v: number }[] = [];
+
+function clearPathDraft(): void {
+    pathDraft = [];
+    setTerritoryStroke([], '#f0a33b');
+}
+
+function finishPathDraft(): void {
+    if (pathDraft.length < 2) {
+        store.reportContentPlacement('', '路径至少需要两个不同落点');
+        return;
+    }
+    try {
+        const path = projectStore.commitWorldPath({
+            kind: store.path.kind,
+            name: store.path.name,
+            notes: store.path.notes,
+            points: pathDraft,
+        });
+        countrySelectionStore.clearSelection();
+        contentSelectionStore.selectPath(path.id);
+        clearPathDraft();
+        store.reportContentPlacement(`已完成${path.name || '未命名路径'}`);
+    } catch (error) {
+        store.reportContentPlacement('', error instanceof Error ? error.message : '路径绘制失败');
+    }
+}
 
 function handlePointerDown(event: PointerEvent): void {
     if (event.button === 0 && store.activeTool === 'cursor') {
@@ -91,6 +121,18 @@ function handlePointerDown(event: PointerEvent): void {
         } catch (error) {
             store.reportContentPlacement('', error instanceof Error ? error.message : '设施放置失败');
         }
+        return;
+    }
+    if (event.button === 0 && store.activeTool === 'path') {
+        const pick = pickTerrain(event.clientX, event.clientY);
+        if (!pick) {
+            store.reportContentPlacement('', '请在地图地表内添加路径落点');
+            return;
+        }
+        pathDraft.push({ u: pick.u, v: pick.v });
+        setTerritoryStroke(pathDraft, '#f0a33b');
+        store.reportContentPlacement(`已添加 ${pathDraft.length} 个落点；按 Enter 或双击完成`);
+        if (event.detail >= 2) finishPathDraft();
         return;
     }
     drawing.handlePointerDown(event);
@@ -127,6 +169,13 @@ function handlePointerUp(event: PointerEvent): void {
         store.openRightPanelTab('inspector');
         return;
     }
+    const path = pathAtPoint(content.paths, pick);
+    if (path) {
+        countrySelectionStore.clearSelection();
+        contentSelectionStore.selectPath(path.id);
+        store.openRightPanelTab('inspector');
+        return;
+    }
     contentSelectionStore.clear();
     const ownership = projectStore.replayTerritoryAtCursor();
     const ownerId = territoryOwnerAtPoint(ownership, pick);
@@ -137,6 +186,25 @@ function handlePointerUp(event: PointerEvent): void {
         store.openRightPanelTab('inspector');
     }
 }
+
+function handleContentKeydown(event: KeyboardEvent): void {
+    if (store.activeTool !== 'path') return;
+    if (isTextEditingTarget(event.target)) return;
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        finishPathDraft();
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        clearPathDraft();
+        store.reportContentPlacement('已取消当前路径');
+    }
+}
+
+watch(() => store.activeTool, (tool) => {
+    if (tool !== 'path') clearPathDraft();
+});
+onMounted(() => window.addEventListener('keydown', handleContentKeydown));
+onUnmounted(() => window.removeEventListener('keydown', handleContentKeydown));
 
 function handlePointerCancel(event: PointerEvent): void {
     if (event.pointerId === selectionPointerId) selectionPointerId = null;

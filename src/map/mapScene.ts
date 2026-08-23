@@ -26,6 +26,8 @@ import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrain
 import { CountryLabelLayer, type CountryLabelLayerInput } from './countryLabelLayer';
 import { FacilityLayer } from './facilityLayer';
 import type { Facility } from '@/domain/model';
+import type { WorldPath } from '@/domain/model';
+import { WorldPathLayer } from './worldPathLayer';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -57,6 +59,7 @@ export class MapScene {
     private readonly territoryStrokeLayer: TerritoryStrokeLayer;
     private readonly countryLabelLayer: CountryLabelLayer;
     private readonly facilityLayer: FacilityLayer;
+    private readonly worldPathLayer: WorldPathLayer;
     private readonly waterGeometry: THREE.PlaneGeometry;
     private readonly waterMaterial: THREE.MeshStandardMaterial;
     private readonly skyTexture: THREE.CanvasTexture;
@@ -111,6 +114,8 @@ export class MapScene {
         this.scene.add(this.countryLabelLayer.group);
         this.facilityLayer = new FacilityLayer(this.terrainWorldHeight);
         this.scene.add(this.facilityLayer.group);
+        this.worldPathLayer = new WorldPathLayer(this.terrainWorldHeight);
+        this.scene.add(this.worldPathLayer.group);
 
         if (terrainPickDebugAvailable) {
             this.terrainPickMarkerGeometry = new THREE.SphereGeometry(0.035, 12, 8);
@@ -165,6 +170,7 @@ export class MapScene {
         this.territoryStrokeLayer.reproject(this.terrainWorldHeight);
         this.countryLabelLayer.reproject(this.terrainWorldHeight);
         this.facilityLayer.reproject(this.terrainWorldHeight);
+        this.worldPathLayer.reproject(this.terrainWorldHeight);
         this.clearTerrainPickDebug();
         previousGeometry.dispose();
     }
@@ -194,6 +200,11 @@ export class MapScene {
     setFacilities(facilities: readonly Facility[], selectedId: string | null): void {
         if (this.disposed) return;
         this.facilityLayer.show(facilities, selectedId);
+    }
+
+    setWorldPaths(paths: readonly WorldPath[], selectedId: string | null): void {
+        if (this.disposed) return;
+        this.worldPathLayer.show(paths, selectedId);
     }
 
     setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void {
@@ -247,6 +258,7 @@ export class MapScene {
         this.territoryStrokeLayer.dispose();
         this.countryLabelLayer.dispose();
         this.facilityLayer.dispose();
+        this.worldPathLayer.dispose();
         this.terrain.geometry.dispose();
         this.terrainMaterial.dispose();
         this.terrainPickMarkerGeometry?.dispose();

@@ -1,7 +1,8 @@
 // 底部工具栏的可用工具
+import type { FacilityKind, PathKind } from '@/domain/model';
+
 export type ToolId = 'cursor' | 'country' | 'facility' | 'path' | 'arrow';
 export type RightPanelTab = 'inspector' | 'terrain' | 'display';
-import type { FacilityKind } from '@/domain/model';
 
 export interface ToolDef {
     id: ToolId;
@@ -25,12 +26,10 @@ export interface FacilityBrushOptions {
     notes: string;
 }
 
-export type PathLineStyle = 'solid' | 'dashed';
-
 export interface PathBrushOptions {
-    color: string;
-    width: number;
-    style: PathLineStyle;
+    name: string;
+    kind: PathKind;
+    notes: string;
 }
 
 export interface ArrowBrushOptions {

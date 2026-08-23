@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { TOOL_LIST, type PathLineStyle, type RightPanelTab } from '@/types/editor';
+import { TOOL_LIST, type RightPanelTab } from '@/types/editor';
 import { useEditorStore } from '@/stores/editor';
 import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useTerrainSettingsStore } from '@/stores/terrainSettings';
@@ -18,6 +18,8 @@ import { useContentSelectionStore } from '@/stores/contentSelection';
 import { replayWorldContent } from '@/domain/contentReplay';
 import { FACILITY_KIND_LABELS } from '@/domain/facility';
 import type { FacilityKind } from '@/domain/model';
+import { PATH_KIND_LABELS } from '@/domain/path';
+import type { PathKind } from '@/domain/model';
 
 const editorStore = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
@@ -35,7 +37,7 @@ const {
 } = storeToRefs(editorStore);
 const { phase: countryCreationPhase, pendingCountry } = storeToRefs(countryCreationStore);
 const { selectedCountry } = storeToRefs(countrySelectionStore);
-const { selectedFacilityId } = storeToRefs(contentSelectionStore);
+const { selectedFacilityId, selectedPathId } = storeToRefs(contentSelectionStore);
 const { project, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
 const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
     territoryDerivedStore,
@@ -72,6 +74,14 @@ const selectedFacility = computed(() => visibleContent.value.facilities.find(
 ) ?? null);
 const facilityInspectorVisible = computed(() => (
     selectedFacility.value !== null
+    && activeTool.value === 'cursor'
+    && countryCreationPhase.value === 'idle'
+));
+const selectedPath = computed(() => visibleContent.value.paths.find(
+    (path) => path.id === selectedPathId.value,
+) ?? null);
+const pathInspectorVisible = computed(() => (
+    selectedPath.value !== null
     && activeTool.value === 'cursor'
     && countryCreationPhase.value === 'idle'
 ));
@@ -120,10 +130,7 @@ const TABS: { id: RightPanelTab; label: string }[] = [
     { id: 'display', label: '显示' },
 ];
 const FACILITY_KINDS = Object.entries(FACILITY_KIND_LABELS) as [FacilityKind, string][];
-const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
-    { value: 'solid', label: '实线' },
-    { value: 'dashed', label: '虚线' },
-];
+const PATH_KINDS = Object.entries(PATH_KIND_LABELS) as [PathKind, string][];
 const QUALITY_OPTIONS: { value: TerrainMeshQuality; label: string; detail: string }[] = [
     { value: 'verylow', label: '超低', detail: '160×112' },
     { value: 'low', label: '低', detail: '320×224' },
@@ -315,20 +322,37 @@ function retainHistoryAndApply(): void {
 
         <template v-if="rightPanelTab === 'inspector'">
             <header class="panel-header">
-                <h2>{{ facilityInspectorVisible ? '设施检查器' : countryInspectorVisible ? '国家检查器' : '工具设置' }}</h2>
+                <h2>{{ pathInspectorVisible ? '路径检查器' : facilityInspectorVisible ? '设施检查器' : countryInspectorVisible ? '国家检查器' : '工具设置' }}</h2>
                 <span
                     v-if="countryInspectorVisible"
                     class="country-inspector-color"
                     :style="{ backgroundColor: selectedCountry?.color }"
                     aria-hidden="true"
                 ></span>
+                <span v-else-if="pathInspectorVisible" class="tool-name">
+                    {{ selectedPath ? PATH_KIND_LABELS[selectedPath.kind] : '' }}
+                </span>
                 <span v-else-if="facilityInspectorVisible" class="tool-name">
                     {{ selectedFacility ? FACILITY_KIND_LABELS[selectedFacility.kind] : '' }}
                 </span>
                 <span v-else class="tool-name">{{ activeToolDef.label }}</span>
             </header>
 
-            <section v-if="facilityInspectorVisible && selectedFacility" class="facility-inspector">
+            <section v-if="pathInspectorVisible && selectedPath" class="facility-inspector">
+                <div class="facility-identity">
+                    <span class="path-marker" aria-hidden="true">╱</span>
+                    <div>
+                        <strong>{{ selectedPath.name || '未命名路径' }}</strong>
+                        <small>{{ PATH_KIND_LABELS[selectedPath.kind] }} · {{ selectedPath.points.length }} 个落点</small>
+                    </div>
+                </div>
+                <section class="facility-notes">
+                    <span>备注</span>
+                    <p>{{ selectedPath.notes || '暂无备注' }}</p>
+                </section>
+            </section>
+
+            <section v-else-if="facilityInspectorVisible && selectedFacility" class="facility-inspector">
                 <div class="facility-identity">
                     <span class="facility-marker" aria-hidden="true">◆</span>
                     <div>
@@ -536,25 +560,26 @@ function retainHistoryAndApply(): void {
                 </section>
 
                 <section v-else-if="activeTool === 'path'" class="prop-group">
-                    <label class="prop-row">
-                        <span class="prop-label">路径颜色</span>
-                        <input v-model="editorStore.path.color" type="color" class="color-input" />
+                    <label class="stacked-field">
+                        <span>路径名称（可选）</span>
+                        <input v-model="editorStore.path.name" type="text" maxlength="80" aria-label="路径名称" />
                     </label>
-                    <label class="prop-row">
-                        <span class="prop-label">路径宽度</span>
-                        <input v-model.number="editorStore.path.width" type="range" min="1" max="10" step="0.5" />
-                        <span class="prop-value">{{ editorStore.path.width.toFixed(1) }}</span>
+                    <label class="stacked-field">
+                        <span>路径类型</span>
+                        <select v-model="editorStore.path.kind" aria-label="路径类型">
+                            <option v-for="[kind, label] in PATH_KINDS" :key="kind" :value="kind">{{ label }}</option>
+                        </select>
                     </label>
-                    <div class="prop-row">
-                        <span class="prop-label">线条样式</span>
-                        <div class="segmented">
-                            <button v-for="style in LINE_STYLES" :key="style.value" type="button" class="seg-btn"
-                                :class="{ active: editorStore.path.style === style.value }"
-                                @click="editorStore.path.style = style.value">
-                                {{ style.label }}
-                            </button>
-                        </div>
+                    <label class="stacked-field">
+                        <span>备注</span>
+                        <textarea v-model="editorStore.path.notes" rows="4" maxlength="400" aria-label="路径备注"></textarea>
+                    </label>
+                    <div class="rule-card">
+                        <strong>连续落点</strong>
+                        <p>在地表依次左键添加落点，按 Enter 或双击完成；按 Esc 取消当前草稿。</p>
                     </div>
+                    <p v-if="contentPlacementError" class="message error" role="alert">{{ contentPlacementError }}</p>
+                    <p v-if="contentPlacementStatus" class="message success" role="status">{{ contentPlacementStatus }}</p>
                 </section>
 
                 <section v-else class="prop-group">
@@ -762,6 +787,12 @@ function retainHistoryAndApply(): void {
     color: #c94739;
     font-size: 1.35vw;
     text-shadow: 0 1px 2px rgb(0 0 0 / 22%);
+}
+
+.path-marker {
+    color: #f0a33b;
+    font-size: 1.7vw;
+    font-weight: 700;
 }
 
 .facility-notes {
