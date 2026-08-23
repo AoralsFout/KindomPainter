@@ -6,10 +6,34 @@ export interface CountryLabelPlacement {
     readonly name: string;
     readonly color: string;
     readonly point: NormalizedPoint;
+    readonly bounds: Readonly<{
+        minU: number;
+        minV: number;
+        maxU: number;
+        maxV: number;
+    }>;
     readonly cellCount: number;
 }
 
-/** 先求领土重心，再选择离重心最近的真实所属格，保证标签一定落在本国领土上。 */
+interface LabelRectangle {
+    left: number;
+    right: number;
+    bottom: number;
+    top: number;
+    fittedHeight: number;
+    centroidDistance: number;
+}
+
+function estimatedLabelAspect(name: string): number {
+    let width = 1;
+    for (const character of name) width += /[\u2E80-\u9FFF\uF900-\uFAFF]/u.test(character) ? 1 : 0.62;
+    return Math.min(8, Math.max(1.5, width));
+}
+
+/**
+ * 在每一行按国家分段运行直方图最大矩形算法。返回的矩形由同一国家的完整格子组成，
+ * 渲染层只要把文字平面缩放进该矩形，整个标签就不会越过领土边界。
+ */
 export function calculateCountryLabelPlacements(
     ownership: TerritoryOwnershipGrid,
     countries: readonly Pick<Country, 'id' | 'name' | 'color'>[],
@@ -25,38 +49,103 @@ export function calculateCountryLabelPlacements(
         columnSums[ownerIndex] = columnSums[ownerIndex]! + cellIndex % ownership.width;
         rowSums[ownerIndex] = rowSums[ownerIndex]! + Math.floor(cellIndex / ownership.width);
     }
-    const bestCells = new Int32Array(ownership.ownerIds.length);
-    bestCells.fill(-1);
-    const bestDistances = new Float64Array(ownership.ownerIds.length);
-    bestDistances.fill(Number.POSITIVE_INFINITY);
-    for (let cellIndex = 0; cellIndex < ownership.cellCount; cellIndex++) {
-        const ownerIndex = ownership.ownerIndexByCell[cellIndex]!;
+    const bestRectangles: Array<LabelRectangle | undefined> = new Array(ownership.ownerIds.length);
+    const heights = new Uint32Array(ownership.width);
+    const stack: number[] = [];
+    const considerRectangle = (
+        ownerIndex: number,
+        left: number,
+        right: number,
+        bottom: number,
+        top: number,
+    ): void => {
+        const country = countryById.get(ownership.ownerIds[ownerIndex]!);
         const count = counts[ownerIndex] ?? 0;
-        if (ownerIndex === 0 || count === 0) continue;
-        const column = cellIndex % ownership.width;
-        const row = Math.floor(cellIndex / ownership.width);
-        const distance = (column - columnSums[ownerIndex]! / count) ** 2
-            + (row - rowSums[ownerIndex]! / count) ** 2;
-        if (distance < bestDistances[ownerIndex]!) {
-            bestDistances[ownerIndex] = distance;
-            bestCells[ownerIndex] = cellIndex;
+        if (!country || count === 0) return;
+        const worldWidth = (right - left + 1) / ownership.width;
+        const worldHeight = (top - bottom + 1) / ownership.height;
+        const fittedHeight = Math.min(worldHeight, worldWidth / estimatedLabelAspect(country.name));
+        const centroidColumn = columnSums[ownerIndex]! / count;
+        const centroidRow = rowSums[ownerIndex]! / count;
+        const centroidDistance = ((left + right) / 2 - centroidColumn) ** 2
+            + ((bottom + top) / 2 - centroidRow) ** 2;
+        const current = bestRectangles[ownerIndex];
+        if (!current
+            || fittedHeight > current.fittedHeight
+            || (fittedHeight === current.fittedHeight && centroidDistance < current.centroidDistance)) {
+            bestRectangles[ownerIndex] = {
+                left,
+                right,
+                bottom,
+                top,
+                fittedHeight,
+                centroidDistance,
+            };
+        }
+    };
+    for (let row = 0; row < ownership.height; row++) {
+        const rowOffset = row * ownership.width;
+        for (let column = 0; column < ownership.width; column++) {
+            const cellIndex = rowOffset + column;
+            const ownerIndex = ownership.ownerIndexByCell[cellIndex]!;
+            const supportedOwner = ownerIndex !== 0 && countryById.has(ownership.ownerIds[ownerIndex]!);
+            const sameOwnerBelow = row > 0
+                && ownership.ownerIndexByCell[cellIndex - ownership.width] === ownerIndex;
+            heights[column] = supportedOwner ? (sameOwnerBelow ? heights[column]! + 1 : 1) : 0;
+        }
+        let segmentStart = 0;
+        while (segmentStart < ownership.width) {
+            const ownerIndex = ownership.ownerIndexByCell[rowOffset + segmentStart]!;
+            if (ownerIndex === 0 || !countryById.has(ownership.ownerIds[ownerIndex]!)) {
+                segmentStart++;
+                continue;
+            }
+            let segmentEnd = segmentStart + 1;
+            while (segmentEnd < ownership.width
+                && ownership.ownerIndexByCell[rowOffset + segmentEnd] === ownerIndex) segmentEnd++;
+            stack.length = 0;
+            for (let column = segmentStart; column <= segmentEnd; column++) {
+                const currentHeight = column < segmentEnd ? heights[column]! : 0;
+                while (stack.length > 0 && heights[stack[stack.length - 1]!]! > currentHeight) {
+                    const poppedColumn = stack.pop()!;
+                    const rectangleHeight = heights[poppedColumn]!;
+                    const left = stack.length === 0 ? segmentStart : stack[stack.length - 1]! + 1;
+                    considerRectangle(
+                        ownerIndex,
+                        left,
+                        column - 1,
+                        row - rectangleHeight + 1,
+                        row,
+                    );
+                }
+                if (column < segmentEnd
+                    && (stack.length === 0 || heights[stack[stack.length - 1]!]! < currentHeight)) {
+                    stack.push(column);
+                }
+            }
+            segmentStart = segmentEnd;
         }
     }
     const result: CountryLabelPlacement[] = [];
     for (let ownerIndex = 1; ownerIndex < ownership.ownerIds.length; ownerIndex++) {
         const country = countryById.get(ownership.ownerIds[ownerIndex]!);
-        const cellIndex = bestCells[ownerIndex]!;
-        if (!country || cellIndex < 0) continue;
-        const column = cellIndex % ownership.width;
-        const row = Math.floor(cellIndex / ownership.width);
+        const rectangle = bestRectangles[ownerIndex];
+        if (!country || !rectangle) continue;
+        const bounds = Object.freeze({
+            minU: rectangle.left / ownership.width,
+            minV: rectangle.bottom / ownership.height,
+            maxU: (rectangle.right + 1) / ownership.width,
+            maxV: (rectangle.top + 1) / ownership.height,
+        });
         result.push(Object.freeze({
             countryId: country.id,
             name: country.name,
             color: country.color,
             point: Object.freeze({
-                u: (column + 0.5) / ownership.width,
-                v: (row + 0.5) / ownership.height,
+                u: (bounds.minU + bounds.maxU) / 2,
+                v: (bounds.minV + bounds.maxV) / 2,
             }),
+            bounds,
             cellCount: counts[ownerIndex]!,
         }));
     }

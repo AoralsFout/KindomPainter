@@ -6,7 +6,7 @@ import { createTerritoryOwnershipGrid } from './ownershipGrid';
 import { calculateCountryLabelPlacements } from './countryLabelPlacement';
 
 describe('country label placement', () => {
-    it('anchors each label to an actually owned cell near its centroid', () => {
+    it('returns an owned rectangle for every country with territory', () => {
         const owners = new Uint32Array(TERRITORY_GRID_CELL_COUNT);
         for (const cell of [territoryCellIndex(10, 10), territoryCellIndex(11, 10), territoryCellIndex(30, 30)]) owners[cell] = 1;
         owners[territoryCellIndex(100, 100)] = 2;
@@ -20,6 +20,42 @@ describe('country label placement', () => {
         for (const placement of placements) {
             const cell = normalizedPointToTerritoryCellIndex(placement.point)!;
             expect(ownership.ownerIds[ownership.ownerIndexByCell[cell]!]).toBe(placement.countryId);
+            const minColumn = Math.round(placement.bounds.minU * ownership.width);
+            const maxColumn = Math.round(placement.bounds.maxU * ownership.width) - 1;
+            const minRow = Math.round(placement.bounds.minV * ownership.height);
+            const maxRow = Math.round(placement.bounds.maxV * ownership.height) - 1;
+            for (let row = minRow; row <= maxRow; row++) {
+                for (let column = minColumn; column <= maxColumn; column++) {
+                    const ownerIndex = ownership.ownerIndexByCell[territoryCellIndex(column, row)]!;
+                    expect(ownership.ownerIds[ownerIndex]).toBe(placement.countryId);
+                }
+            }
         }
+    });
+
+    it('chooses a wide safe region for a long name without crossing a territory hole', () => {
+        const owners = new Uint32Array(TERRITORY_GRID_CELL_COUNT);
+        for (let row = 50; row < 57; row++) {
+            for (let column = 50; column < 66; column++) owners[territoryCellIndex(column, row)] = 1;
+        }
+        for (let row = 52; row < 55; row++) {
+            for (let column = 56; column < 60; column++) owners[territoryCellIndex(column, row)] = 0;
+        }
+        const ownership = createTerritoryOwnershipGrid([UNCLAIMED_COUNTRY_ID, 'country:a'], owners);
+
+        const [placement] = calculateCountryLabelPlacements(ownership, [
+            { id: 'country:a', name: '绵延不绝的北境联邦', color: '#0072B2' },
+        ]);
+
+        expect(placement).toBeDefined();
+        expect(placement!.bounds.maxU - placement!.bounds.minU)
+            .toBeGreaterThan(placement!.bounds.maxV - placement!.bounds.minV);
+        const hole = territoryCellIndex(57, 53);
+        const holePoint = {
+            u: ((hole % ownership.width) + 0.5) / ownership.width,
+            v: (Math.floor(hole / ownership.width) + 0.5) / ownership.height,
+        };
+        expect(holePoint.u >= placement!.bounds.minU && holePoint.u <= placement!.bounds.maxU
+            && holePoint.v >= placement!.bounds.minV && holePoint.v <= placement!.bounds.maxV).toBe(false);
     });
 });

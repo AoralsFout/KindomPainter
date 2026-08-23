@@ -3,6 +3,7 @@ import type { Country } from '@/domain/model';
 import type { TerritoryOwnershipGrid } from '@/territory/ownershipGrid';
 import { calculateCountryLabelPlacements } from '@/territory/countryLabelPlacement';
 import { uvToWorldPoint } from './mapCoordinates';
+import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 
 export interface CountryLabelLayerInput {
     readonly ownership: TerritoryOwnershipGrid;
@@ -10,7 +11,8 @@ export interface CountryLabelLayerInput {
 }
 
 type HeightSampler = (u: number, v: number) => number;
-const COUNTRY_LABEL_WORLD_HEIGHT = 0.5;
+const COUNTRY_LABEL_WORLD_HEIGHT = 0.38;
+const COUNTRY_LABEL_SURFACE_OFFSET = 0.012;
 
 export class CountryLabelLayer {
     readonly group = new THREE.Group();
@@ -31,10 +33,11 @@ export class CountryLabelLayer {
 
     clear(): void {
         for (const child of [...this.group.children]) {
-            const sprite = child as THREE.Sprite;
-            sprite.material.map?.dispose();
-            sprite.material.dispose();
-            this.group.remove(sprite);
+            const mesh = child as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+            mesh.material.map?.dispose();
+            mesh.material.dispose();
+            mesh.geometry.dispose();
+            this.group.remove(mesh);
         }
         this.input = null;
     }
@@ -77,18 +80,42 @@ export class CountryLabelLayer {
             const texture = new THREE.CanvasTexture(canvas);
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.minFilter = THREE.LinearFilter;
-            const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-            const sprite = new THREE.Sprite(material);
-            const world = uvToWorldPoint(placement.point);
-            sprite.position.set(world.x, Math.max(0, this.sampleHeight(placement.point.u, placement.point.v)) + 0.22, world.z);
-            sprite.scale.set(
-                COUNTRY_LABEL_WORLD_HEIGHT * canvas.width / canvas.height,
-                COUNTRY_LABEL_WORLD_HEIGHT,
-                1,
+            const aspect = canvas.width / canvas.height;
+            const safeWorldWidth = (placement.bounds.maxU - placement.bounds.minU) * MAP_WIDTH * 0.86;
+            const safeWorldHeight = (placement.bounds.maxV - placement.bounds.minV) * MAP_HEIGHT * 0.86;
+            const worldHeight = Math.min(COUNTRY_LABEL_WORLD_HEIGHT, safeWorldHeight, safeWorldWidth / aspect);
+            const worldWidth = worldHeight * aspect;
+            const segmentsWidth = Math.max(1, Math.min(32, Math.ceil(worldWidth / 0.12)));
+            const segmentsHeight = Math.max(1, Math.min(16, Math.ceil(worldHeight / 0.12)));
+            const geometry = new THREE.PlaneGeometry(
+                worldWidth,
+                worldHeight,
+                segmentsWidth,
+                segmentsHeight,
             );
-            sprite.renderOrder = 8;
-            sprite.userData.countryId = placement.countryId;
-            this.group.add(sprite);
+            geometry.rotateX(-Math.PI / 2);
+            const world = uvToWorldPoint(placement.point);
+            const positions = geometry.attributes.position as THREE.BufferAttribute;
+            for (let index = 0; index < positions.count; index++) {
+                const u = placement.point.u + positions.getX(index) / MAP_WIDTH;
+                const v = placement.point.v - positions.getZ(index) / MAP_HEIGHT;
+                positions.setY(index, Math.max(0, this.sampleHeight(u, v)) + COUNTRY_LABEL_SURFACE_OFFSET);
+            }
+            const material = new THREE.MeshBasicMaterial({
+                map: texture,
+                transparent: true,
+                depthTest: true,
+                depthWrite: false,
+                toneMapped: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -4,
+                polygonOffsetUnits: -4,
+            });
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(world.x, 0, world.z);
+            mesh.renderOrder = 8;
+            mesh.userData.countryId = placement.countryId;
+            this.group.add(mesh);
         }
     }
 }
