@@ -7,7 +7,6 @@
                 'is-pan-tool': store.activeTool === 'cursor',
                 'is-country-drawing': countryCreationStore.phase === 'drawing' || overlayStore.phase === 'drawing',
             }"
-            @contextmenu.prevent
             @pointerdown="handlePointerDown"
             @pointermove="handlePointerMove"
             @pointerup="handlePointerUp"
@@ -122,6 +121,8 @@ function handlePointerCancel(event: PointerEvent): void {
 .map-canvas {
     display: block;
     cursor: crosshair;
+    touch-action: none;
+    overscroll-behavior: none;
 
     &.is-pan-tool {
         cursor: grab;

@@ -16,6 +16,7 @@ export class MapInputController {
         host.addEventListener('pointermove', this.handlePointerMove);
         host.addEventListener('pointerup', this.handlePointerUp);
         host.addEventListener('pointercancel', this.handlePointerUp);
+        canvas.addEventListener('contextmenu', this.handleContextMenu);
         canvas.addEventListener('wheel', this.handleWheel, { passive: false });
     }
 
@@ -27,6 +28,7 @@ export class MapInputController {
         this.host.removeEventListener('pointermove', this.handlePointerMove);
         this.host.removeEventListener('pointerup', this.handlePointerUp);
         this.host.removeEventListener('pointercancel', this.handlePointerUp);
+        this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
         this.canvas.removeEventListener('wheel', this.handleWheel);
     }
 
@@ -37,10 +39,14 @@ export class MapInputController {
 
     private readonly handlePointerDown = (event: PointerEvent): void => {
         if (event.button === 0 && this.panEnabled) this.dragMode = 'pan-left';
-        else if (event.button === 2) this.dragMode = 'pan-right';
-        else if (event.button === 1) this.dragMode = 'rotate';
+        else if (event.button === 2) {
+            event.preventDefault();
+            this.dragMode = 'pan-right';
+        } else if (event.button === 1) {
+            event.preventDefault();
+            this.dragMode = 'rotate';
+        }
         else return;
-        if (event.button !== 0) event.preventDefault();
         this.lastClientX = event.clientX;
         this.lastClientY = event.clientY;
     };
@@ -51,11 +57,12 @@ export class MapInputController {
             this.dragMode = null;
             return;
         }
+        if (this.dragMode !== 'pan-left') event.preventDefault();
         const deltaX = event.clientX - this.lastClientX;
         const deltaY = event.clientY - this.lastClientY;
         this.lastClientX = event.clientX;
         this.lastClientY = event.clientY;
-        if (this.dragMode === 'rotate') this.cameraController.rotate(deltaX, deltaY);
+        if (this.dragMode === 'rotate') this.cameraController.rotate(deltaX);
         else this.cameraController.panFromPointer(
                 event.clientX,
                 event.clientY,
@@ -65,8 +72,13 @@ export class MapInputController {
             );
     };
 
-    private readonly handlePointerUp = (): void => {
+    private readonly handlePointerUp = (event: PointerEvent): void => {
+        if (this.dragMode && this.dragMode !== 'pan-left') event.preventDefault();
         this.dragMode = null;
+    };
+
+    private readonly handleContextMenu = (event: MouseEvent): void => {
+        event.preventDefault();
     };
 
     private readonly handleWheel = (event: WheelEvent): void => {

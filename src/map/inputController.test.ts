@@ -22,6 +22,7 @@ describe('map input controller', () => {
 
         expect(canvasTarget.addEventListener.mock.calls.map(([name]) => name)).toEqual([
             'pointerdown',
+            'contextmenu',
             'wheel',
         ]);
         expect(windowTarget.addEventListener.mock.calls.map(([name]) => name)).toEqual([
@@ -33,7 +34,7 @@ describe('map input controller', () => {
         controller.dispose();
         controller.dispose();
 
-        expect(canvasTarget.removeEventListener).toHaveBeenCalledTimes(2);
+        expect(canvasTarget.removeEventListener).toHaveBeenCalledTimes(3);
         expect(windowTarget.removeEventListener).toHaveBeenCalledTimes(3);
     });
 
@@ -70,13 +71,44 @@ describe('map input controller', () => {
         const pointerUp = windowTarget.addEventListener.mock.calls.find(([name]) => name === 'pointerup')![1];
         controller.setPanEnabled(false);
 
-        pointerDown({ button: 2, clientX: 10, clientY: 20, preventDefault: vi.fn() });
-        pointerMove({ clientX: 20, clientY: 30 });
+        const rightDown = { button: 2, clientX: 10, clientY: 20, preventDefault: vi.fn() };
+        const rightMove = { clientX: 20, clientY: 30, preventDefault: vi.fn() };
+        const rightUp = { preventDefault: vi.fn() };
+        pointerDown(rightDown);
+        pointerMove(rightMove);
         expect(cameraController.panFromPointer).toHaveBeenCalledOnce();
-        pointerUp();
-        pointerDown({ button: 1, clientX: 20, clientY: 30, preventDefault: vi.fn() });
-        pointerMove({ clientX: 30, clientY: 15 });
-        expect(cameraController.rotate).toHaveBeenCalledWith(10, -15);
+        expect(rightDown.preventDefault).toHaveBeenCalledOnce();
+        expect(rightMove.preventDefault).toHaveBeenCalledOnce();
+        pointerUp(rightUp);
+        expect(rightUp.preventDefault).toHaveBeenCalledOnce();
+        const middleDown = { button: 1, clientX: 20, clientY: 30, preventDefault: vi.fn() };
+        const middleMove = { clientX: 30, clientY: 15, preventDefault: vi.fn() };
+        pointerDown(middleDown);
+        pointerMove(middleMove);
+        expect(cameraController.rotate).toHaveBeenCalledWith(10);
+        expect(middleDown.preventDefault).toHaveBeenCalledOnce();
+        expect(middleMove.preventDefault).toHaveBeenCalledOnce();
+        controller.dispose();
+    });
+
+    it('blocks the canvas context menu without swallowing unsupported mouse buttons', () => {
+        const canvasTarget = fakeEventTarget();
+        const windowTarget = fakeEventTarget();
+        const controller = new MapInputController(
+            canvasTarget as unknown as HTMLCanvasElement,
+            { panFromPointer: vi.fn(), rotate: vi.fn(), zoom: vi.fn() } as unknown as MapCameraController,
+            windowTarget as unknown as Window,
+        );
+        const pointerDown = canvasTarget.addEventListener.mock.calls.find(([name]) => name === 'pointerdown')![1];
+        const contextMenu = canvasTarget.addEventListener.mock.calls.find(([name]) => name === 'contextmenu')![1];
+        const sideButton = { button: 3, clientX: 0, clientY: 0, preventDefault: vi.fn() };
+        const menuEvent = { preventDefault: vi.fn() };
+
+        pointerDown(sideButton);
+        contextMenu(menuEvent);
+
+        expect(sideButton.preventDefault).not.toHaveBeenCalled();
+        expect(menuEvent.preventDefault).toHaveBeenCalledOnce();
         controller.dispose();
     });
 });

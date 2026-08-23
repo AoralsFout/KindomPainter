@@ -5,7 +5,6 @@ import {
     CAMERA_INITIAL_HEIGHT,
     CAMERA_TILT_MAX,
     CAMERA_TILT_MIN,
-    CAMERA_TILT_ROTATE_MAX,
     CAMERA_ROTATE_SPEED,
     CAMERA_ZOOM_SPEED,
     MAP_HEIGHT,
@@ -32,7 +31,6 @@ export class MapCameraController {
     readonly target = new THREE.Vector3(0, 0, 0);
     private height = CAMERA_INITIAL_HEIGHT;
     private azimuth = 0;
-    private tiltOffset = 0;
     private readonly raycaster = new THREE.Raycaster();
     private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     private readonly groundPoint = new THREE.Vector3();
@@ -58,14 +56,8 @@ export class MapCameraController {
         this.placeCamera();
     }
 
-    rotate(deltaX: number, deltaY: number): void {
+    rotate(deltaX: number): void {
         this.azimuth -= deltaX * CAMERA_ROTATE_SPEED;
-        const baseTilt = cameraTiltForHeight(this.height);
-        this.tiltOffset = THREE.MathUtils.clamp(
-            this.tiltOffset + deltaY * CAMERA_ROTATE_SPEED,
-            -baseTilt,
-            CAMERA_TILT_ROTATE_MAX - baseTilt,
-        );
         this.placeCamera();
     }
 
@@ -100,11 +92,7 @@ export class MapCameraController {
     }
 
     private placeCamera(): void {
-        const tilt = THREE.MathUtils.clamp(
-            cameraTiltForHeight(this.height) + this.tiltOffset,
-            CAMERA_TILT_MIN,
-            CAMERA_TILT_ROTATE_MAX,
-        );
+        const tilt = cameraTiltForHeight(this.height);
         const depthOffset = this.height * Math.tan(tilt);
         this.target.x = THREE.MathUtils.clamp(this.target.x, -MAP_WIDTH / 2, MAP_WIDTH / 2);
         this.target.z = THREE.MathUtils.clamp(
