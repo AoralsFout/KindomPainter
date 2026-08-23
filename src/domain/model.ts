@@ -50,12 +50,21 @@ export interface CountryNameSetChange {
 }
 
 export type FacilityKind = 'city' | 'capital' | 'ruin' | 'fortress';
+export type FacilityIcon =
+    | 'capital' | 'city' | 'village' | 'port' | 'camp' | 'inn'
+    | 'fortress' | 'tower' | 'gate' | 'battlefield' | 'barracks' | 'beacon'
+    | 'palace' | 'temple' | 'shrine' | 'academy' | 'monument' | 'tomb' | 'market'
+    | 'mine' | 'quarry' | 'farm' | 'forest' | 'mountain' | 'cave' | 'ruin' | 'bridge';
 
 export interface Facility {
     id: EntityId;
-    kind: FacilityKind;
+    /** 旧版设施类型，仅为 version 1 存档兼容保留；新设施不再写入。 */
+    kind?: FacilityKind;
     name: string;
     position: NormalizedPoint;
+    icon?: FacilityIcon;
+    color?: string;
+    size?: number;
     notes?: string;
 }
 
@@ -102,6 +111,7 @@ export interface TextAnnotation {
     kind: 'text';
     text: string;
     position: NormalizedPoint;
+    size?: number;
     notes?: string;
 }
 

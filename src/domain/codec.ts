@@ -7,6 +7,7 @@ import {
 import { compareTimelineEvents, isValidEventOrder, isValidWorldDate } from './timeline';
 import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
 import { resolveVisibleBranchEvents } from './branchVisibility';
+import { FACILITY_PRESETS } from './facilityAppearance';
 
 export interface ProjectValidationIssue {
     path: string;
@@ -37,6 +38,7 @@ export class WorldProjectCodecError extends Error {
 type UnknownRecord = Record<string, unknown>;
 
 const FACILITY_KINDS = new Set(['city', 'capital', 'ruin', 'fortress']);
+const FACILITY_ICONS = new Set<string>(FACILITY_PRESETS.map((preset) => preset.icon));
 const PATH_KINDS = new Set(['road', 'trade-route', 'sea-route', 'river', 'border-note']);
 const CHANGE_TYPES = new Set([
     'territory-overlay',
@@ -242,11 +244,18 @@ function validateFacility(
         return;
     }
     validateRequiredString(value.id, `${path}.id`, issues);
-    if (typeof value.kind !== 'string' || !FACILITY_KINDS.has(value.kind)) {
-        addIssue(issues, `${path}.kind`, '设施类型无效');
+    if (value.kind !== undefined && (typeof value.kind !== 'string' || !FACILITY_KINDS.has(value.kind))) {
+        addIssue(issues, `${path}.kind`, '旧版设施类型无效');
     }
     validateRequiredString(value.name, `${path}.name`, issues);
     validatePoint(value.position, `${path}.position`, issues);
+    if (value.icon !== undefined && (typeof value.icon !== 'string' || !FACILITY_ICONS.has(value.icon))) {
+        addIssue(issues, `${path}.icon`, '设施图标无效');
+    }
+    if (value.color !== undefined && (typeof value.color !== 'string' || !/^#[0-9a-f]{6}$/iu.test(value.color))) {
+        addIssue(issues, `${path}.color`, '设施颜色必须是 #RRGGBB');
+    }
+    if (value.size !== undefined) validateFiniteNumber(value.size, `${path}.size`, issues, { min: 0.5, max: 3 });
     validateOptionalString(value.notes, `${path}.notes`, issues);
 }
 
@@ -286,6 +295,7 @@ function validateAnnotation(
     } else if (value.kind === 'text') {
         validateRequiredString(value.text, `${path}.text`, issues);
         validatePoint(value.position, `${path}.position`, issues);
+        if (value.size !== undefined) validateFiniteNumber(value.size, `${path}.size`, issues, { min: 0.5, max: 4 });
     } else {
         addIssue(issues, `${path}.kind`, '标注类型无效');
     }

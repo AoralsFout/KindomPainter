@@ -5,7 +5,7 @@ import { isValidWorldDate, nextTimelineEventOrder, sortTimelineEvents } from './
 
 export type AnnotationDraft =
     | { kind: 'arrow'; name?: string; points: readonly NormalizedPoint[]; notes?: string }
-    | { kind: 'text'; text: string; position: NormalizedPoint; notes?: string };
+    | { kind: 'text'; text: string; position: NormalizedPoint; size?: number; notes?: string };
 
 export interface AppendAnnotationInput {
     readonly project: WorldProject;
@@ -48,7 +48,9 @@ export function appendWorldAnnotation(input: AppendAnnotationInput): {
     let label: string;
     if (input.annotation.kind === 'text') {
         const text = cleanText(input.annotation.text, '文字标注', true)!;
-        annotation = { id: annotationId, kind: 'text', text, position: assertPoint(input.annotation.position), ...(input.annotation.notes?.trim() ? { notes: input.annotation.notes.trim() } : {}) };
+        const size = input.annotation.size ?? 1;
+        if (!Number.isFinite(size) || size < 0.5 || size > 4) throw new RangeError('文字大小必须在 0.5 到 4 之间');
+        annotation = { id: annotationId, kind: 'text', text, position: assertPoint(input.annotation.position), size, ...(input.annotation.notes?.trim() ? { notes: input.annotation.notes.trim() } : {}) };
         label = text;
     } else {
         const points = input.annotation.points.map(assertPoint);

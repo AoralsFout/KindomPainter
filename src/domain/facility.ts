@@ -3,25 +3,24 @@ import { createUniqueEntityId } from './identity';
 import type {
     EntityId,
     Facility,
-    FacilityKind,
+    FacilityIcon,
     NormalizedPoint,
     TimelineEvent,
     WorldDate,
     WorldProject,
 } from './model';
 import { isValidWorldDate, nextTimelineEventOrder, sortTimelineEvents } from './timeline';
-
-export const FACILITY_KIND_LABELS: Readonly<Record<FacilityKind, string>> = Object.freeze({
-    city: '城市', capital: '首都', ruin: '遗迹', fortress: '要塞',
-});
+import { FACILITY_PRESETS } from './facilityAppearance';
 
 export interface AppendFacilityInput {
     readonly project: WorldProject;
     readonly branchId: EntityId;
     readonly at: WorldDate;
-    readonly kind: FacilityKind;
     readonly name: string;
     readonly position: NormalizedPoint;
+    readonly icon: FacilityIcon;
+    readonly color: string;
+    readonly size: number;
     readonly notes?: string;
     readonly facilityId?: EntityId;
     readonly eventId?: EntityId;
@@ -48,7 +47,9 @@ export function appendFacility(input: AppendFacilityInput): {
     if (!isValidWorldDate(input.at)) throw new RangeError('设施日期必须是安全整数年份');
     const branchIndex = input.project.branches.findIndex((branch) => branch.id === input.branchId);
     if (branchIndex < 0) throw new Error(`设施分支不存在：${input.branchId}`);
-    if (!(input.kind in FACILITY_KIND_LABELS)) throw new TypeError(`未知设施类型：${input.kind}`);
+    if (!FACILITY_PRESETS.some((preset) => preset.icon === input.icon)) throw new TypeError(`未知设施图标：${input.icon}`);
+    if (!/^#[0-9a-f]{6}$/iu.test(input.color)) throw new TypeError('设施颜色必须是 #RRGGBB');
+    if (!Number.isFinite(input.size) || input.size < 0.5 || input.size > 3) throw new RangeError('设施大小必须在 0.5 到 3 之间');
     assertPoint(input.position);
     const occupiedFacilityIds = input.project.branches.flatMap((branch) => branch.events)
         .flatMap((event) => event.changes)
@@ -59,9 +60,11 @@ export function appendFacility(input: AppendFacilityInput): {
     const notes = input.notes?.trim();
     const facility: Facility = {
         id: facilityId,
-        kind: input.kind,
         name,
         position: { ...input.position },
+        icon: input.icon,
+        color: input.color.toLowerCase(),
+        size: input.size,
         ...(notes ? { notes } : {}),
     };
     const occupiedEventIds = input.project.branches.flatMap((branch) => branch.events.map((event) => event.id));
@@ -72,8 +75,8 @@ export function appendFacility(input: AppendFacilityInput): {
         id: eventId,
         at: { ...input.at },
         order: nextTimelineEventOrder(branch.events, input.at),
-        title: `放置${FACILITY_KIND_LABELS[input.kind]}：${name}`,
-        tags: ['设施', FACILITY_KIND_LABELS[input.kind]],
+        title: `放置设施：${name}`,
+        tags: ['设施'],
         relatedCountryIds: [],
         changes: [{ type: 'facility-upsert', facility }],
     };

@@ -21,11 +21,11 @@ export const useEditorStore = defineStore('editor', () => {
     const leftPanelCollapsed = ref(false);
     const rightPanelCollapsed = ref(false);
 
-    const facility = reactive<FacilityBrushOptions>({ name: '', kind: 'city', notes: '' });
+    const facility = reactive<FacilityBrushOptions>({ name: '', icon: 'city', color: '#d96f4b', size: 1.1, notes: '' });
     const contentPlacementError = ref('');
     const contentPlacementStatus = ref('');
     const path = reactive<PathBrushOptions>({ name: '', kind: 'road', notes: '' });
-    const arrow = reactive<ArrowBrushOptions>({ kind: 'arrow', label: '', notes: '' });
+    const arrow = reactive<ArrowBrushOptions>({ kind: 'arrow', label: '', notes: '', textSize: 1 });
 
     const selectTool = (tool: ToolId) => {
         activeTool.value = tool;

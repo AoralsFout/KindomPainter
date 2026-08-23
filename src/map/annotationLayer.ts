@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldAnnotation } from '@/domain/model';
 import { uvToWorldPoint } from './mapCoordinates';
+import { createGroundArrowGeometry } from './groundArrowGeometry';
 
 export class AnnotationLayer {
     readonly group = new THREE.Group();
@@ -62,23 +63,21 @@ export class AnnotationLayer {
         context.fillStyle = selected ? '#ffffff' : '#ffe7a3'; context.fillText(annotation.text, 256, 64);
         const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: true }));
-        sprite.position.copy(this.surface(annotation.position)); sprite.position.y += 0.12;
-        sprite.scale.set(1.6, 0.4, 1); sprite.renderOrder = 9; sprite.userData.annotationId = annotation.id;
+        const size = annotation.size ?? 1;
+        sprite.position.copy(this.surface(annotation.position)); sprite.position.y += 0.12 * size;
+        sprite.scale.set(1.6 * size, 0.4 * size, 1); sprite.renderOrder = 9; sprite.userData.annotationId = annotation.id;
         this.group.add(sprite);
     }
 
     private addArrow(annotation: Extract<WorldAnnotation, { kind: 'arrow' }>, selected: boolean): void {
-        const positions = new Float32Array(annotation.points.length * 3);
-        const points = annotation.points.map((point) => this.surface(point));
-        points.forEach((point, index) => { positions[index * 3] = point.x; positions[index * 3 + 1] = point.y; positions[index * 3 + 2] = point.z; });
-        const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const data = createGroundArrowGeometry(annotation.points[0]!, annotation.points.at(-1)!, this.sampleHeight);
+        if (!data) return;
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+        geometry.setIndex(data.indices);
+        geometry.computeVertexNormals();
         const color = selected ? 0xffffff : 0xef5b47;
-        const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color, depthWrite: false, toneMapped: false }));
-        line.renderOrder = 9; line.userData.annotationId = annotation.id; this.group.add(line);
-        const end = points.at(-1)!; const before = points.at(-2)!;
-        const direction = end.clone().sub(before).normalize();
-        const head = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 8), new THREE.MeshBasicMaterial({ color, depthWrite: false, toneMapped: false }));
-        head.position.copy(end); head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction); head.renderOrder = 9;
-        this.group.add(head);
+        const arrow = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+        arrow.renderOrder = 9; arrow.userData.annotationId = annotation.id; this.group.add(arrow);
     }
 }

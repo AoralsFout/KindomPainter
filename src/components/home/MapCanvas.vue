@@ -117,8 +117,10 @@ function handlePointerDown(event: PointerEvent): void {
         }
         try {
             const facility = projectStore.commitFacility({
-                kind: store.facility.kind,
                 name: store.facility.name,
+                icon: store.facility.icon,
+                color: store.facility.color,
+                size: store.facility.size,
                 notes: store.facility.notes,
                 position: { u: pick.u, v: pick.v },
             });
@@ -152,7 +154,7 @@ function handlePointerDown(event: PointerEvent): void {
             if (store.arrow.kind === 'text') {
                 const annotation = projectStore.commitWorldAnnotation({ annotation: {
                     kind: 'text', text: store.arrow.label,
-                    position: { u: pick.u, v: pick.v }, notes: store.arrow.notes,
+                    position: { u: pick.u, v: pick.v }, size: store.arrow.textSize, notes: store.arrow.notes,
                 } });
                 countrySelectionStore.clearSelection();
                 contentSelectionStore.selectAnnotation(annotation.id);

@@ -16,8 +16,13 @@ import {
 import { useCountryNamesAtCursor } from '@/composables/useCountryNamesAtCursor';
 import { useContentSelectionStore } from '@/stores/contentSelection';
 import { replayWorldContent } from '@/domain/contentReplay';
-import { FACILITY_KIND_LABELS } from '@/domain/facility';
-import type { FacilityKind } from '@/domain/model';
+import {
+    FACILITY_PRESETS,
+    FACILITY_PRESET_CATEGORIES,
+    facilityPreset,
+    resolveFacilityAppearance,
+    type FacilityPreset,
+} from '@/domain/facilityAppearance';
 import { PATH_KIND_LABELS } from '@/domain/path';
 import type { PathKind } from '@/domain/model';
 
@@ -95,6 +100,7 @@ const annotationInspectorVisible = computed(() => (
 ));
 const annotationLabelDraft = ref('');
 const annotationNotesDraft = ref('');
+const annotationSizeDraft = ref(1);
 const annotationEditStatus = ref('');
 const annotationEditError = ref('');
 const foundationDate = computed(() => {
@@ -141,8 +147,24 @@ const TABS: { id: RightPanelTab; label: string }[] = [
     { id: 'terrain', label: '地形' },
     { id: 'display', label: '显示' },
 ];
-const FACILITY_KINDS = Object.entries(FACILITY_KIND_LABELS) as [FacilityKind, string][];
 const PATH_KINDS = Object.entries(PATH_KIND_LABELS) as [PathKind, string][];
+const selectedFacilityAppearance = computed(() => selectedFacility.value
+    ? resolveFacilityAppearance(selectedFacility.value)
+    : null);
+const selectedFacilityPreset = computed(() => selectedFacilityAppearance.value
+    ? facilityPreset(selectedFacilityAppearance.value.icon)
+    : null);
+
+function presetsInCategory(category: FacilityPreset['category']): readonly FacilityPreset[] {
+    return FACILITY_PRESETS.filter((preset) => preset.category === category);
+}
+
+function applyFacilityPreset(preset: FacilityPreset): void {
+    editorStore.facility.icon = preset.icon;
+    editorStore.facility.color = preset.color;
+    editorStore.facility.size = preset.size;
+    if (!editorStore.facility.name.trim()) editorStore.facility.name = preset.label;
+}
 const QUALITY_OPTIONS: { value: TerrainMeshQuality; label: string; detail: string }[] = [
     { value: 'verylow', label: '超低', detail: '160×112' },
     { value: 'low', label: '低', detail: '320×224' },
@@ -163,6 +185,7 @@ watch([selectedAnnotationId, currentDate, currentEventId], () => {
     const annotation = selectedAnnotation.value;
     annotationLabelDraft.value = annotation?.kind === 'text' ? annotation.text : annotation?.name ?? '';
     annotationNotesDraft.value = annotation?.notes ?? '';
+    annotationSizeDraft.value = annotation?.kind === 'text' ? annotation.size ?? 1 : 1;
     annotationEditStatus.value = '';
     annotationEditError.value = '';
 }, { immediate: true });
@@ -174,7 +197,7 @@ function saveAnnotation(): void {
         projectStore.commitWorldAnnotation({
             annotationId: annotation.id,
             annotation: annotation.kind === 'text'
-                ? { ...annotation, text: annotationLabelDraft.value, notes: annotationNotesDraft.value }
+                ? { ...annotation, text: annotationLabelDraft.value, size: annotationSizeDraft.value, notes: annotationNotesDraft.value }
                 : { ...annotation, name: annotationLabelDraft.value, notes: annotationNotesDraft.value },
         });
         annotationEditError.value = '';
@@ -374,7 +397,7 @@ function retainHistoryAndApply(): void {
                     {{ selectedPath ? PATH_KIND_LABELS[selectedPath.kind] : '' }}
                 </span>
                 <span v-else-if="facilityInspectorVisible" class="tool-name">
-                    {{ selectedFacility ? FACILITY_KIND_LABELS[selectedFacility.kind] : '' }}
+                    设施
                 </span>
                 <span v-else class="tool-name">{{ activeToolDef.label }}</span>
             </header>
@@ -395,6 +418,11 @@ function retainHistoryAndApply(): void {
                     <label class="stacked-field">
                         <span>备注</span>
                         <textarea v-model="annotationNotesDraft" rows="4" aria-label="标注检查器备注"></textarea>
+                    </label>
+                    <label v-if="selectedAnnotation.kind === 'text'" class="slider-field compact-slider">
+                        <span>文字大小</span>
+                        <input v-model.number="annotationSizeDraft" type="range" min="0.5" max="4" step="0.1" aria-label="检查器文字大小" />
+                        <output>{{ annotationSizeDraft.toFixed(1) }}×</output>
                     </label>
                     <p v-if="annotationEditError" class="message error" role="alert">{{ annotationEditError }}</p>
                     <p v-if="annotationEditStatus" class="message success" role="status">{{ annotationEditStatus }}</p>
@@ -418,10 +446,17 @@ function retainHistoryAndApply(): void {
 
             <section v-else-if="facilityInspectorVisible && selectedFacility" class="facility-inspector">
                 <div class="facility-identity">
-                    <span class="facility-marker" aria-hidden="true">◆</span>
+                    <span
+                        class="facility-marker"
+                        :style="{
+                            backgroundColor: selectedFacilityAppearance?.color,
+                            fontSize: `${0.72 * (selectedFacilityAppearance?.size ?? 1)}vw`,
+                        }"
+                        aria-hidden="true"
+                    >{{ selectedFacilityPreset?.glyph }}</span>
                     <div>
                         <strong>{{ selectedFacility.name }}</strong>
-                        <small>{{ FACILITY_KIND_LABELS[selectedFacility.kind] }} · {{ currentDate.year }} 年可见</small>
+                        <small>{{ selectedFacilityPreset?.label }}图标 · {{ selectedFacilityAppearance?.size.toFixed(1) }}× · {{ currentDate.year }} 年可见</small>
                     </div>
                 </div>
                 <div class="country-meta-grid">
@@ -593,14 +628,36 @@ function retainHistoryAndApply(): void {
                             aria-label="设施名称"
                         />
                     </label>
-                    <label class="stacked-field">
-                        <span>设施类型</span>
-                        <select v-model="editorStore.facility.kind" aria-label="设施类型">
-                            <option v-for="[kind, label] in FACILITY_KINDS" :key="kind" :value="kind">
-                                {{ label }}
-                            </option>
-                        </select>
+                    <label class="prop-row">
+                        <span class="prop-label">自定义颜色</span>
+                        <input v-model="editorStore.facility.color" type="color" class="color-input" aria-label="设施颜色" />
+                        <span class="prop-value">{{ editorStore.facility.color }}</span>
                     </label>
+                    <label class="slider-field compact-slider">
+                        <span>图标大小</span>
+                        <input v-model.number="editorStore.facility.size" type="range" min="0.5" max="3" step="0.1" aria-label="设施大小" />
+                        <output>{{ editorStore.facility.size.toFixed(1) }}×</output>
+                    </label>
+                    <section class="facility-presets" aria-label="设施图标与预设">
+                        <div v-for="category in FACILITY_PRESET_CATEGORIES" :key="category" class="facility-preset-group">
+                            <strong>{{ category }}</strong>
+                            <div class="facility-preset-grid">
+                                <button
+                                    v-for="preset in presetsInCategory(category)"
+                                    :key="preset.id"
+                                    type="button"
+                                    class="facility-preset"
+                                    :class="{ active: editorStore.facility.icon === preset.icon }"
+                                    :aria-label="`设施预设：${preset.label}`"
+                                    :title="preset.label"
+                                    @click="applyFacilityPreset(preset)"
+                                >
+                                    <span :style="{ backgroundColor: preset.color }">{{ preset.glyph }}</span>
+                                    <small>{{ preset.label }}</small>
+                                </button>
+                            </div>
+                        </div>
+                    </section>
                     <label class="stacked-field">
                         <span>备注</span>
                         <textarea
@@ -658,6 +715,11 @@ function retainHistoryAndApply(): void {
                     <label class="stacked-field">
                         <span>备注</span>
                         <textarea v-model="editorStore.arrow.notes" rows="4" maxlength="400" aria-label="标注备注"></textarea>
+                    </label>
+                    <label v-if="editorStore.arrow.kind === 'text'" class="slider-field compact-slider">
+                        <span>文字大小</span>
+                        <input v-model.number="editorStore.arrow.textSize" type="range" min="0.5" max="4" step="0.1" aria-label="文字大小" />
+                        <output>{{ editorStore.arrow.textSize.toFixed(1) }}×</output>
                     </label>
                     <div class="rule-card">
                         <strong>只表达叙事</strong>
@@ -852,8 +914,14 @@ function retainHistoryAndApply(): void {
 }
 
 .facility-marker {
-    color: #c94739;
-    font-size: 1.35vw;
+    display: grid;
+    width: 1.7vw;
+    height: 1.7vw;
+    flex: none;
+    place-items: center;
+    border: 2px solid rgb(255 255 255 / 88%);
+    border-radius: 50%;
+    color: #fff;
     text-shadow: 0 1px 2px rgb(0 0 0 / 22%);
 }
 
@@ -877,6 +945,71 @@ function retainHistoryAndApply(): void {
 
 .annotation-kind {
     width: 100%;
+}
+
+.facility-presets,
+.facility-preset-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4vw;
+}
+
+.facility-presets {
+    gap: 0.65vw;
+}
+
+.facility-preset-group>strong {
+    color: #657184;
+    font-size: 0.64vw;
+}
+
+.facility-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.3vw;
+}
+
+.facility-preset {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.18vw;
+    align-items: center;
+    padding: 0.3vw 0.16vw;
+    border: 1px solid #d7dce5;
+    border-radius: 0.38vw;
+    color: #536174;
+    background: rgb(255 255 255 / 78%);
+    cursor: pointer;
+}
+
+.facility-preset>span {
+    display: grid;
+    width: 1.25vw;
+    height: 1.25vw;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 0.66vw;
+    text-shadow: 0 1px 1px rgb(0 0 0 / 28%);
+}
+
+.facility-preset small {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.56vw;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.facility-preset.active {
+    border-color: #3f6fd8;
+    box-shadow: 0 0 0 1px rgb(63 111 216 / 18%);
+    background: rgb(63 111 216 / 8%);
+}
+
+.compact-slider {
+    grid-template-columns: 5.2vw 1fr 2.7vw;
 }
 
 .facility-notes {
