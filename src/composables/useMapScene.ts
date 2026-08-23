@@ -38,7 +38,7 @@ export function useMapScene(
         terrainPickDebugEnabled: requestedTerrainPickDebug,
     } = storeToRefs(editorStore);
     const { effectiveTerrain, isPreviewing } = storeToRefs(terrainSettingsStore);
-    const { project, activeBranch, currentDate, currentEventId } = storeToRefs(projectStore);
+    const { project, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
     const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
         territoryDerivedStore,
     );
@@ -62,9 +62,9 @@ export function useMapScene(
         const branch = activeBranch.value;
         const eventId = currentEventId.value;
         if (!branch || !eventId) return null;
-        const event = branch.events.find((item) => item.id === eventId);
+        const event = visibleEvents.value.find((item) => item.id === eventId);
         if (!event) return null;
-        const delta = replayTerritoryHistory(project.value.countries, branch.events, event.at)
+        const delta = replayTerritoryHistory(project.value.countries, visibleEvents.value, event.at)
             .deltas.find((item) => item.eventId === eventId);
         if (!delta || delta.changedCells.length === 0) return null;
         const bits = new Uint8Array(Math.ceil(TERRITORY_GRID_CELL_COUNT / 8));
@@ -83,13 +83,13 @@ export function useMapScene(
         }
         const ownership = replayTerritoryOwnershipAtCursor(
             project.value.countries,
-            branch.events,
+            visibleEvents.value,
             currentDate.value,
             currentEventId.value,
         );
         const names = replayCountryNames(
             project.value.countries,
-            branch.events,
+            visibleEvents.value,
             currentDate.value,
             currentEventId.value,
         );

@@ -116,4 +116,18 @@ describe('world project codec', () => {
         expect(validateWorldProject(outside)).toEqual(expect.objectContaining({ valid: false }));
         expect(validateWorldProject(adjacent)).toEqual(expect.objectContaining({ valid: false }));
     });
+
+    it('rejects branch cycles and exact forks that are not visible in the parent', () => {
+        const cyclic = makeEmptyProjectFixture({ branches: [
+            { id: 'branch:root', name: '主线', parent: { branchId: 'branch:child', forkAt: { year: 0 } }, events: [] },
+            { id: 'branch:child', name: '支线', parent: { branchId: 'branch:root', forkAt: { year: 0 } }, events: [] },
+        ] });
+        const invalidFork = makeEmptyProjectFixture({ branches: [
+            { id: 'branch:root', name: '主线', events: [] },
+            { id: 'branch:child', name: '支线', parent: { branchId: 'branch:root', forkAt: { year: 10 }, forkAfterEventId: 'event:missing' }, events: [] },
+        ] });
+
+        expect(validateWorldProject(cyclic)).toEqual(expect.objectContaining({ valid: false }));
+        expect(validateWorldProject(invalidFork)).toEqual(expect.objectContaining({ valid: false }));
+    });
 });

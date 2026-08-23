@@ -9,17 +9,18 @@ import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import { sortTimelineEvents } from '@/domain/timeline';
 import { useCountryNamesAtCursor } from '@/composables/useCountryNamesAtCursor';
+import { countOwnAndInheritedEvents } from '@/domain/branchVisibility';
 
 const editorStore = useEditorStore();
 const projectStore = useProjectStore();
 const countryCreationStore = useCountryCreationStore();
 const countrySelectionStore = useCountrySelectionStore();
 const overlayStore = useTerritoryOverlayStore();
-const { project, activeBranchId, activeBranch, currentDate, currentEventId } = storeToRefs(projectStore);
+const { project, activeBranchId, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
 const { selectedCountryId } = storeToRefs(countrySelectionStore);
 const activeCountries = computed(() => project.value.countries.filter((country) => !country.archived));
 const archivedCountries = computed(() => project.value.countries.filter((country) => country.archived));
-const timelineEvents = computed(() => sortTimelineEvents(activeBranch.value?.events ?? []));
+const timelineEvents = computed(() => sortTimelineEvents(visibleEvents.value));
 const countryNames = useCountryNamesAtCursor();
 type LeftPanelTab = 'world' | 'history';
 const activeTab = ref<LeftPanelTab>('world');
@@ -47,6 +48,10 @@ function selectCountry(countryId: string): void {
 function jumpToEvent(eventId: string): void {
     projectStore.pauseTimeline();
     projectStore.jumpToEvent(eventId);
+}
+
+function branchEventCount(branchId: string): number {
+    return countOwnAndInheritedEvents(project.value, branchId).total;
 }
 </script>
 
@@ -78,7 +83,7 @@ function jumpToEvent(eventId: string): void {
                     :class="{ active: branch.id === activeBranchId }" @click="projectStore.selectBranch(branch.id)">
                     <span class="branch-dot"></span>
                     <span>{{ branch.name }}</span>
-                    <small>{{ branch.events.length }} 个事件</small>
+                    <small>{{ branchEventCount(branch.id) }} 个事件</small>
                 </button>
             </section>
 

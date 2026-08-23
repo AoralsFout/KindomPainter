@@ -6,10 +6,10 @@ import { useProjectStore } from '@/stores/project';
 
 export function useCountryNamesAtCursor(): ComputedRef<ReadonlyMap<EntityId, string>> {
     const projectStore = useProjectStore();
-    const { project, activeBranch, currentDate, currentEventId } = storeToRefs(projectStore);
+    const { project, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
     return computed(() => replayCountryNames(
         project.value.countries,
-        activeBranch.value?.events ?? [],
+        visibleEvents.value,
         currentDate.value,
         currentEventId.value,
     ));

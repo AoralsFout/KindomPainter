@@ -39,7 +39,7 @@ export const useTerritoryOverlayStore = defineStore('territory-overlay', () => {
     ) ?? null);
     const countryNames = computed(() => replayCountryNames(
         projectStore.project.countries,
-        projectStore.activeBranch?.events ?? [],
+        projectStore.visibleEvents,
         projectStore.currentDate,
         projectStore.currentEventId,
     ));
@@ -140,7 +140,7 @@ export const useTerritoryOverlayStore = defineStore('territory-overlay', () => {
         try {
             const ownership = replayTerritoryOwnership(
                 projectStore.project.countries,
-                projectStore.activeBranch?.events ?? [],
+                projectStore.visibleEvents,
                 projectStore.currentDate,
             );
             refreshed = calculateTerritoryOverlayCandidate({

@@ -100,7 +100,7 @@ export function useNewCountryDrawing(
                 landMask: derivedData.landMask,
                 ownership: replayTerritoryOwnership(
                     projectStore.project.countries,
-                    projectStore.activeBranch?.events ?? [],
+                    projectStore.visibleEvents,
                     projectStore.currentDate,
                 ),
                 projectSnapshot: projectStore.project,

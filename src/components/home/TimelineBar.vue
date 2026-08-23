@@ -7,8 +7,8 @@ import { useEditorStore } from '@/stores/editor';
 
 const projectStore = useProjectStore();
 const editorStore = useEditorStore();
-const { activeBranch, currentDate, currentEventId, isTimelinePlaying, playbackSpeed } = storeToRefs(projectStore);
-const events = computed(() => sortTimelineEvents(activeBranch.value?.events ?? []));
+const { visibleEvents, currentDate, currentEventId, isTimelinePlaying, playbackSpeed } = storeToRefs(projectStore);
+const events = computed(() => sortTimelineEvents(visibleEvents.value));
 const maximumYear = computed(() => timelineEditingBounds(events.value, currentDate.value).maximumYear);
 const pixelsPerYear = ref<4 | 8 | 16>(8);
 const scrollRef = ref<HTMLElement | null>(null);

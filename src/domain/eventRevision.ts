@@ -1,4 +1,5 @@
 import { validateWorldProject, WorldProjectCodecError } from './codec';
+import { resolveVisibleBranchEvents } from './branchVisibility';
 import { createUniqueEntityId } from './identity';
 import type { EntityId, TimelineEvent, WorldChange, WorldDate, WorldProject } from './model';
 import { compareWorldDates, isValidWorldDate, nextTimelineEventOrder, sortTimelineEvents } from './timeline';
@@ -35,8 +36,9 @@ export function appendEventRevision(input: AppendEventRevisionInput): {
     const branchIndex = input.project.branches.findIndex((branch) => branch.id === input.branchId);
     if (branchIndex < 0) throw new Error(`修订分支不存在：${input.branchId}`);
     const branch = input.project.branches[branchIndex]!;
-    const original = branch.events.find((event) => event.id === input.originalEventId);
-    if (!original) throw new Error(`被修订事件不存在于当前分支：${input.originalEventId}`);
+    const original = resolveVisibleBranchEvents(input.project, input.branchId)
+        .find((event) => event.id === input.originalEventId);
+    if (!original) throw new Error(`被修订事件在当前分支不可见：${input.originalEventId}`);
     if (compareWorldDates(input.at, original.at) < 0) throw new RangeError('修订事件不能早于被修订事件');
     const occupiedIds = input.project.branches.flatMap((item) => item.events.map((event) => event.id));
     const eventId = input.eventId ?? createUniqueEntityId('event', occupiedIds);

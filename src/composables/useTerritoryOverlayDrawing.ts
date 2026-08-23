@@ -68,7 +68,7 @@ export function useTerritoryOverlayDrawing(
         if (!start) return overlayStore.reportDrawingError('请从地图地形内开始画线');
         let ownership: TerritoryOwnershipGrid;
         try {
-            ownership = replayTerritoryOwnership(projectStore.project.countries, projectStore.activeBranch?.events ?? [], projectStore.currentDate);
+            ownership = replayTerritoryOwnership(projectStore.project.countries, projectStore.visibleEvents, projectStore.currentDate);
         } catch {
             return overlayStore.reportDrawingError('当前领土状态无法读取，请重新载入项目');
         }

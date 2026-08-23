@@ -41,6 +41,26 @@ describe('project store', () => {
         expect(JSON.parse(JSON.stringify(store.project))).not.toHaveProperty('currentDate');
     });
 
+    it('exposes inherited events through the active branch timeline', () => {
+        const store = useProjectStore();
+        store.replaceProject(makeEmptyProjectFixture({ branches: [
+            { id: 'branch:root', name: '主线', events: [
+                { id: 'event:past', at: { year: 10 }, order: 0, title: '共同历史', tags: [], relatedCountryIds: [], changes: [] },
+                { id: 'event:future', at: { year: 30 }, order: 0, title: '主线未来', tags: [], relatedCountryIds: [], changes: [] },
+            ] },
+            { id: 'branch:child', name: '支线', parent: { branchId: 'branch:root', forkAt: { year: 10 } }, events: [
+                { id: 'event:child', at: { year: 20 }, order: 0, title: '支线未来', tags: [], relatedCountryIds: [], changes: [] },
+            ] },
+        ] }));
+
+        store.selectBranch('branch:child');
+
+        expect(store.visibleEvents.map(({ id }) => id)).toEqual(['event:past', 'event:child']);
+        expect(store.jumpToEvent('event:past')).toBeUndefined();
+        expect(store.currentEventId).toBe('event:past');
+        expect(() => store.jumpToEvent('event:future')).toThrow('当前世界线不存在事件');
+    });
+
     it('does not change context when a branch or date is invalid', () => {
         const store = useProjectStore();
         const originalBranchId = store.activeBranchId;

@@ -1,4 +1,5 @@
 import { validateWorldProject, WorldProjectCodecError } from './codec';
+import { resolveVisibleBranchEvents } from './branchVisibility';
 import { replayCountryNames } from './countryNameHistory';
 import { validateNewCountryName } from './countryName';
 import { createUniqueEntityId } from './identity';
@@ -31,7 +32,11 @@ export function commitCountryDetails(input: CommitCountryDetailsInput): CountryD
     const branchIndex = input.project.branches.findIndex((branch) => branch.id === input.branchId);
     if (branchIndex < 0) throw new Error(`改名分支不存在：${input.branchId}`);
     const branch = input.project.branches[branchIndex]!;
-    const namesAtCursor = replayCountryNames(input.project.countries, branch.events, input.at);
+    const namesAtCursor = replayCountryNames(
+        input.project.countries,
+        resolveVisibleBranchEvents(input.project, input.branchId),
+        input.at,
+    );
     const nameResult = validateNewCountryName(
         input.name,
         input.project.countries

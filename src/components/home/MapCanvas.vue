@@ -93,7 +93,7 @@ function handlePointerUp(event: PointerEvent): void {
     if (!pick || !branch) return;
     const ownership = replayTerritoryOwnershipAtCursor(
         projectStore.project.countries,
-        branch.events,
+        projectStore.visibleEvents,
         projectStore.currentDate,
         projectStore.currentEventId,
     );

@@ -29,7 +29,7 @@ const territoryDerivedStore = useTerritoryDerivedStore();
 const { activeTool, rightPanelTab, terrainMeshQuality } = storeToRefs(editorStore);
 const { phase: countryCreationPhase, pendingCountry } = storeToRefs(countryCreationStore);
 const { selectedCountry } = storeToRefs(countrySelectionStore);
-const { project, activeBranch, currentDate, currentEventId } = storeToRefs(projectStore);
+const { project, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
 const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
     territoryDerivedStore,
 );
@@ -59,7 +59,7 @@ const foundationDate = computed(() => {
     const country = selectedCountry.value;
     const branch = activeBranch.value;
     return country && branch
-        ? findCountryFoundationDate(country.id, branch.events)
+        ? findCountryFoundationDate(country.id, visibleEvents.value)
         : null;
 });
 const countryTerritorySummaries = computed(() => {
@@ -68,7 +68,7 @@ const countryTerritorySummaries = computed(() => {
     if (territoryDerivedStatus.value !== 'ready' || !derivedData || !branch) return null;
     return summarizeCountryTerritories(
         project.value.countries,
-        branch.events,
+        visibleEvents.value,
         currentDate.value,
         derivedData.landMask.bits,
         currentEventId.value,

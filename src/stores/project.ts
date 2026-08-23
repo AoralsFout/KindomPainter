@@ -4,7 +4,7 @@ import { validateWorldProject, WorldProjectCodecError } from '@/domain/codec';
 import type { EntityId, TimelineEvent, WorldDate, WorldProject } from '@/domain/model';
 import { createEmptyWorldProject, type CreateWorldProjectInput } from '@/domain/project';
 import type { TerrainConfig } from '@/domain/terrain';
-import { isValidWorldDate, sortTimelineEvents } from '@/domain/timeline';
+import { isValidWorldDate } from '@/domain/timeline';
 import {
     appendCountryFoundation,
     type AppendCountryFoundationInput,
@@ -16,6 +16,7 @@ import {
     type AppendTerritoryOverlayInput,
 } from '@/domain/territoryOverlayEvent';
 import { appendEventRevision, type AppendEventRevisionInput } from '@/domain/eventRevision';
+import { resolveVisibleBranchEvents } from '@/domain/branchVisibility';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -35,6 +36,11 @@ export const useProjectStore = defineStore('project', () => {
     const activeBranch = computed(() => (
         project.value.branches.find((branch) => branch.id === activeBranchId.value)
         ?? rootBranch.value
+    ));
+    const visibleEvents = computed(() => (
+        activeBranch.value
+            ? resolveVisibleBranchEvents(project.value, activeBranch.value.id)
+            : []
     ));
 
     function replaceProject(nextProject: WorldProject): void {
@@ -86,14 +92,14 @@ export const useProjectStore = defineStore('project', () => {
     }
 
     function jumpToEvent(eventId: EntityId): void {
-        const event = activeBranch.value?.events.find((item) => item.id === eventId);
+        const event = visibleEvents.value.find((item) => item.id === eventId);
         if (!event) throw new Error(`当前世界线不存在事件：${eventId}`);
         currentDate.value = { ...event.at };
         currentEventId.value = event.id;
     }
 
     function stepTimeline(direction: -1 | 1): TimelineEvent | null {
-        const events = sortTimelineEvents(activeBranch.value?.events ?? []);
+        const events = visibleEvents.value;
         if (events.length === 0) return null;
         let targetIndex: number;
         if (currentEventId.value) {
@@ -131,7 +137,7 @@ export const useProjectStore = defineStore('project', () => {
         clearPlaybackTimer();
         playbackTimer = setInterval(() => {
             if (stepTimeline(1)) return;
-            const finalEvent = sortTimelineEvents(activeBranch.value?.events ?? []).at(-1);
+            const finalEvent = visibleEvents.value.at(-1);
             if (finalEvent && currentEventId.value === finalEvent.id) {
                 // 最后事件已完整展示一个播放间隔；落到该年末，方便直接继续创作。
                 setCurrentDate(finalEvent.at);
@@ -142,7 +148,7 @@ export const useProjectStore = defineStore('project', () => {
 
     function playTimeline(): boolean {
         if (isTimelinePlaying.value) return true;
-        const events = sortTimelineEvents(activeBranch.value?.events ?? []);
+        const events = visibleEvents.value;
         if (events.length === 0) return false;
         const hasNext = currentEventId.value
             ? events.findIndex((event) => event.id === currentEventId.value) < events.length - 1
@@ -219,6 +225,7 @@ export const useProjectStore = defineStore('project', () => {
         playbackSpeed,
         rootBranch,
         activeBranch,
+        visibleEvents,
         replaceProject,
         createNewProject,
         replaceTerrainConfig,

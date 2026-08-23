@@ -15,6 +15,7 @@ import {
     sortTimelineEvents,
 } from './timeline';
 import { replayCountryNames } from './countryNameHistory';
+import { resolveVisibleBranchEvents } from './branchVisibility';
 
 export interface AppendTerritoryOverlayInput {
     readonly project: WorldProject;
@@ -56,8 +57,11 @@ export function normalizeEventTags(tags: readonly string[] | undefined): string[
 function defaultOverlayTitle(project: WorldProject, branchId: EntityId, at: WorldDate, targetCountryId: EntityId): string {
     if (targetCountryId === UNCLAIMED_COUNTRY_ID) return '领土无主化';
     const country = project.countries.find((item) => item.id === targetCountryId)!;
-    const branch = project.branches.find((item) => item.id === branchId)!;
-    const name = replayCountryNames(project.countries, branch.events, at).get(country.id) ?? country.name;
+    const name = replayCountryNames(
+        project.countries,
+        resolveVisibleBranchEvents(project, branchId),
+        at,
+    ).get(country.id) ?? country.name;
     return `${name}领土扩张`;
 }
 

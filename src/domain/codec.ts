@@ -6,6 +6,7 @@ import {
 } from './model';
 import { compareTimelineEvents, isValidEventOrder, isValidWorldDate } from './timeline';
 import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
+import { resolveVisibleBranchEvents } from './branchVisibility';
 
 export interface ProjectValidationIssue {
     path: string;
@@ -519,6 +520,31 @@ export function validateWorldProject(value: unknown): ProjectValidationResult {
                     issues,
                     `$.branches[${branchIndex}].parent.branchId`,
                     '引用了不存在的父分支',
+                );
+            }
+        });
+    }
+
+    if (issues.length === 0 && Array.isArray(value.branches)) {
+        const typedProject = value as unknown as WorldProject;
+        const rootIndex = typedProject.branches.findIndex(
+            (branch) => branch.id === typedProject.rootBranchId,
+        );
+        if (rootIndex >= 0 && typedProject.branches[rootIndex]!.parent) {
+            addIssue(issues, `$.branches[${rootIndex}].parent`, '根分支不能包含父分支引用');
+        }
+        typedProject.branches.forEach((branch, branchIndex) => {
+            if (branch.id !== typedProject.rootBranchId && !branch.parent) {
+                addIssue(issues, `$.branches[${branchIndex}].parent`, '非根分支必须引用父分支');
+                return;
+            }
+            try {
+                resolveVisibleBranchEvents(typedProject, branch.id);
+            } catch (error) {
+                addIssue(
+                    issues,
+                    `$.branches[${branchIndex}].parent`,
+                    error instanceof Error ? error.message : '无法解析分支历史',
                 );
             }
         });

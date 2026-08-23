@@ -216,7 +216,7 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
         try {
             ownership = replayTerritoryOwnership(
                 projectStore.project.countries,
-                projectStore.activeBranch?.events ?? [],
+                projectStore.visibleEvents,
                 projectStore.currentDate,
             );
         } catch {
