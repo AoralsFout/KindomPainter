@@ -255,7 +255,7 @@ function validateFacility(
     if (value.color !== undefined && (typeof value.color !== 'string' || !/^#[0-9a-f]{6}$/iu.test(value.color))) {
         addIssue(issues, `${path}.color`, '设施颜色必须是 #RRGGBB');
     }
-    if (value.size !== undefined) validateFiniteNumber(value.size, `${path}.size`, issues, { min: 0.5, max: 3 });
+    if (value.size !== undefined) validateFiniteNumber(value.size, `${path}.size`, issues, { min: 0.3, max: 3 });
     validateOptionalString(value.notes, `${path}.notes`, issues);
 }
 

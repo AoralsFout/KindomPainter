@@ -8,7 +8,9 @@ describe('editor store', () => {
     });
 
     it('starts in non-mutating browse mode', () => {
-        expect(useEditorStore().activeTool).toBe('cursor');
+        const store = useEditorStore();
+        expect(store.activeTool).toBe('cursor');
+        expect(store.facility.size).toBe(0.7);
     });
 
     it('selects the territory tool without country brush parameters', () => {

@@ -11,6 +11,7 @@ import type {
     RightPanelTab,
     ToolId,
 } from '@/types/editor';
+import { facilityPreset } from '@/domain/facilityAppearance';
 
 // 编辑器瞬态状态：当前工具和尚未进入领域模型的显示选项。
 export const useEditorStore = defineStore('editor', () => {
@@ -21,7 +22,8 @@ export const useEditorStore = defineStore('editor', () => {
     const leftPanelCollapsed = ref(false);
     const rightPanelCollapsed = ref(false);
 
-    const facility = reactive<FacilityBrushOptions>({ name: '', icon: 'city', color: '#d96f4b', size: 1.1, notes: '' });
+    const defaultFacility = facilityPreset('city');
+    const facility = reactive<FacilityBrushOptions>({ name: '', icon: defaultFacility.icon, color: defaultFacility.color, size: defaultFacility.size, notes: '' });
     const contentPlacementError = ref('');
     const contentPlacementStatus = ref('');
     const path = reactive<PathBrushOptions>({ name: '', kind: 'road', notes: '' });

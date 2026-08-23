@@ -103,6 +103,9 @@ const annotationNotesDraft = ref('');
 const annotationSizeDraft = ref(1);
 const annotationEditStatus = ref('');
 const annotationEditError = ref('');
+const facilitySizeDraft = ref(0.7);
+const facilityEditStatus = ref('');
+const facilityEditError = ref('');
 const foundationDate = computed(() => {
     const country = selectedCountry.value;
     const branch = activeBranch.value;
@@ -151,6 +154,8 @@ const PATH_KINDS = Object.entries(PATH_KIND_LABELS) as [PathKind, string][];
 const selectedFacilityAppearance = computed(() => selectedFacility.value
     ? resolveFacilityAppearance(selectedFacility.value)
     : null);
+const facilitySizeDirty = computed(() => selectedFacilityAppearance.value !== null
+    && Math.abs(facilitySizeDraft.value - selectedFacilityAppearance.value.size) > 1e-6);
 const selectedFacilityPreset = computed(() => selectedFacilityAppearance.value
     ? facilityPreset(selectedFacilityAppearance.value.icon)
     : null);
@@ -189,6 +194,34 @@ watch([selectedAnnotationId, currentDate, currentEventId], () => {
     annotationEditStatus.value = '';
     annotationEditError.value = '';
 }, { immediate: true });
+
+watch([selectedFacilityId, currentDate, currentEventId], () => {
+    facilitySizeDraft.value = selectedFacilityAppearance.value?.size ?? 0.7;
+    facilityEditStatus.value = '';
+    facilityEditError.value = '';
+}, { immediate: true });
+
+function saveFacilitySize(): void {
+    const facility = selectedFacility.value;
+    const appearance = selectedFacilityAppearance.value;
+    if (!facility || !appearance) return;
+    try {
+        projectStore.commitFacility({
+            facilityId: facility.id,
+            name: facility.name,
+            position: facility.position,
+            icon: appearance.icon,
+            color: appearance.color,
+            size: facilitySizeDraft.value,
+            notes: facility.notes,
+        });
+        facilityEditError.value = '';
+        facilityEditStatus.value = '设施大小已写入当前年份';
+    } catch (error) {
+        facilityEditStatus.value = '';
+        facilityEditError.value = error instanceof Error ? error.message : '设施大小无法保存';
+    }
+}
 
 function saveAnnotation(): void {
     const annotation = selectedAnnotation.value;
@@ -473,6 +506,16 @@ function retainHistoryAndApply(): void {
                     <span>备注</span>
                     <p>{{ selectedFacility.notes || '暂无备注' }}</p>
                 </section>
+                <form class="country-details-form" @submit.prevent="saveFacilitySize">
+                    <label class="slider-field compact-slider">
+                        <span>图标大小</span>
+                        <input v-model.number="facilitySizeDraft" type="range" min="0.3" max="3" step="0.05" aria-label="检查器设施大小" />
+                        <output>{{ facilitySizeDraft.toFixed(2) }}×</output>
+                    </label>
+                    <p v-if="facilityEditError" class="message error" role="alert">{{ facilityEditError }}</p>
+                    <p v-if="facilityEditStatus" class="message success" role="status">{{ facilityEditStatus }}</p>
+                    <button class="primary-btn" type="submit" :disabled="!facilitySizeDirty">保存为当前年份事件</button>
+                </form>
             </section>
 
             <section v-else-if="countryInspectorVisible && selectedCountry" class="country-inspector">
@@ -635,8 +678,8 @@ function retainHistoryAndApply(): void {
                     </label>
                     <label class="slider-field compact-slider">
                         <span>图标大小</span>
-                        <input v-model.number="editorStore.facility.size" type="range" min="0.5" max="3" step="0.1" aria-label="设施大小" />
-                        <output>{{ editorStore.facility.size.toFixed(1) }}×</output>
+                        <input v-model.number="editorStore.facility.size" type="range" min="0.3" max="3" step="0.05" aria-label="设施大小" />
+                        <output>{{ editorStore.facility.size.toFixed(2) }}×</output>
                     </label>
                     <section class="facility-presets" aria-label="设施图标与预设">
                         <div v-for="category in FACILITY_PRESET_CATEGORIES" :key="category" class="facility-preset-group">

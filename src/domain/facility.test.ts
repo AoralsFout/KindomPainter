@@ -14,6 +14,15 @@ describe('facility history', () => {
         expect(replayWorldContent(commit.project.branches[0]!.events, { year: 19 }).facilities).toEqual([]);
         expect(replayWorldContent(commit.project.branches[0]!.events, { year: 20 }).facilities).toEqual([commit.facility]);
         expect(project.branches[0]!.events).toEqual([]);
+
+        const edited = appendFacility({
+            project: commit.project, branchId: 'branch:root', at: { year: 30 },
+            facilityId: 'facility:a', eventId: 'event:b', icon: 'palace', color: '#aa55cc',
+            size: 0.4, name: '星辉 城', position: { u: 0.3, v: 0.7 },
+        });
+        expect(edited.event.title).toBe('编辑设施：星辉 城');
+        expect(replayWorldContent(edited.project.branches[0]!.events, { year: 20 }).facilities[0]?.size).toBe(1.4);
+        expect(replayWorldContent(edited.project.branches[0]!.events, { year: 30 }).facilities[0]?.size).toBe(0.4);
     });
 
     it('rejects empty names and positions outside the map', () => {
@@ -21,6 +30,7 @@ describe('facility history', () => {
         expect(() => appendFacility({ ...base, name: ' ' })).toThrow('不能为空');
         expect(() => appendFacility({ ...base, position: { u: 1.1, v: 0.5 } })).toThrow('归一化范围');
         expect(() => appendFacility({ ...base, color: 'red' })).toThrow('#RRGGBB');
-        expect(() => appendFacility({ ...base, size: 4 })).toThrow('0.5 到 3');
+        expect(() => appendFacility({ ...base, size: 0.2 })).toThrow('0.3 到 3');
+        expect(() => appendFacility({ ...base, size: 4 })).toThrow('0.3 到 3');
     });
 });

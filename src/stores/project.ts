@@ -291,14 +291,14 @@ export const useProjectStore = defineStore('project', () => {
     function commitFacility(
         input: Omit<AppendFacilityInput, 'project' | 'branchId' | 'at'>,
     ): import('@/domain/model').Facility {
-        if (currentEventId.value) throw new Error('请先回到该年份末再放置设施');
+        if (currentEventId.value) throw new Error('请先回到该年份末再放置或编辑设施');
         const commit = appendFacility({
             ...input,
             project: project.value,
             branchId: activeBranchId.value,
             at: currentDate.value,
         });
-        applyCommand(commit.project, `放置设施“${commit.facility.name}”`);
+        applyCommand(commit.project, `${commit.event.title.startsWith('编辑') ? '编辑' : '放置'}设施“${commit.facility.name}”`);
         return commit.facility;
     }
 

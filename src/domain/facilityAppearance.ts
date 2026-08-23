@@ -13,7 +13,8 @@ export interface FacilityPreset extends FacilityAppearance {
     readonly glyph: string;
 }
 
-const preset = (category: FacilityPreset['category'], id: FacilityIcon, label: string, glyph: string, color: string, size = 1): FacilityPreset => Object.freeze({ id, category, label, glyph, icon: id, color, size });
+const compactPresetSize = (size: number): number => Number((Math.round(size * 0.65 / 0.05) * 0.05).toFixed(2));
+const preset = (category: FacilityPreset['category'], id: FacilityIcon, label: string, glyph: string, color: string, size = 1): FacilityPreset => Object.freeze({ id, category, label, glyph, icon: id, color, size: compactPresetSize(size) });
 
 export const FACILITY_PRESETS: readonly FacilityPreset[] = Object.freeze([
     preset('聚落交通', 'capital', '首都', '★', '#e8b93f', 1.25), preset('聚落交通', 'city', '城市', '●', '#d96f4b', 1.1),
