@@ -10,7 +10,6 @@ import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 import { calculateNewCountryCandidate } from '@/territory/newCountryCandidate';
 import { newCountryCandidateInvalidMessage } from '@/territory/newCountryCandidateMessage';
-import { replayTerritoryOwnership } from '@/territory/ownershipReplay';
 import type { TerritoryLandMask } from '@/territory/landMask';
 import type { TerritoryOwnershipGrid } from '@/territory/ownershipGrid';
 
@@ -98,11 +97,7 @@ export function useNewCountryDrawing(
             drawingContext = {
                 terrainKey: derivedData.terrainKey,
                 landMask: derivedData.landMask,
-                ownership: replayTerritoryOwnership(
-                    projectStore.project.countries,
-                    projectStore.visibleEvents,
-                    projectStore.currentDate,
-                ),
+                ownership: projectStore.replayTerritoryAtCursor(projectStore.currentDate, null),
                 projectSnapshot: projectStore.project,
                 activeBranchId: projectStore.activeBranchId,
                 currentYear: projectStore.currentDate.year,

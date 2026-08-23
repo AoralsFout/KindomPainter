@@ -9,7 +9,6 @@ import { useTerritoryPreviewStore } from './territoryPreview';
 import { territoryTerrainConfigKey } from '@/territory/derivedData';
 import { decodeTerritoryCellSet } from '@/territory/cellSet';
 import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
-import { replayTerritoryOwnership } from '@/territory/ownershipReplay';
 import { UNCLAIMED_OWNER_INDEX } from '@/territory/ownershipGrid';
 
 export type CountryCreationPhase = 'idle' | 'naming' | 'drawing' | 'preview';
@@ -214,11 +213,7 @@ export const useCountryCreationStore = defineStore('country-creation', () => {
 
         let ownership;
         try {
-            ownership = replayTerritoryOwnership(
-                projectStore.project.countries,
-                projectStore.visibleEvents,
-                projectStore.currentDate,
-            );
+            ownership = projectStore.replayTerritoryAtCursor(projectStore.currentDate, null);
         } catch {
             return invalid('当前领土状态无法读取，请重新载入项目');
         }

@@ -35,7 +35,6 @@ import { useTerritoryOverlayDrawing } from '@/composables/useTerritoryOverlayDra
 import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
 import { useProjectStore } from '@/stores/project';
 import { useCountrySelectionStore } from '@/stores/countrySelection';
-import { replayTerritoryOwnershipAtCursor } from '@/territory/ownershipReplay';
 import { territoryOwnerAtPoint } from '@/territory/territoryHitTest';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 
@@ -91,12 +90,7 @@ function handlePointerUp(event: PointerEvent): void {
     const pick = pickTerrain(event.clientX, event.clientY);
     const branch = projectStore.activeBranch;
     if (!pick || !branch) return;
-    const ownership = replayTerritoryOwnershipAtCursor(
-        projectStore.project.countries,
-        projectStore.visibleEvents,
-        projectStore.currentDate,
-        projectStore.currentEventId,
-    );
+    const ownership = projectStore.replayTerritoryAtCursor();
     const ownerId = territoryOwnerAtPoint(ownership, pick);
     if (!ownerId || ownerId === UNCLAIMED_COUNTRY_ID) countrySelectionStore.clearSelection();
     else {

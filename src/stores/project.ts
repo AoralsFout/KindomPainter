@@ -18,6 +18,7 @@ import {
 import { appendEventRevision, type AppendEventRevisionInput } from '@/domain/eventRevision';
 import { resolveVisibleBranchEvents } from '@/domain/branchVisibility';
 import { createBranch, renameBranch } from '@/domain/branchManagement';
+import { TerritorySnapshotCache } from '@/territory/snapshotCache';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -29,6 +30,7 @@ export const useProjectStore = defineStore('project', () => {
     const isTimelinePlaying = ref(false);
     const playbackSpeed = ref<0.5 | 1 | 2 | 4>(1);
     let playbackTimer: ReturnType<typeof setInterval> | null = null;
+    const territorySnapshotCache = new TerritorySnapshotCache();
 
     const rootBranch = computed(() => (
         project.value.branches.find((branch) => branch.id === project.value.rootBranchId)
@@ -55,6 +57,7 @@ export const useProjectStore = defineStore('project', () => {
             );
         }
 
+        territorySnapshotCache.clear();
         project.value = nextProject;
         activeBranchId.value = nextProject.rootBranchId;
         currentDate.value = { year: 0 };
@@ -188,6 +191,21 @@ export const useProjectStore = defineStore('project', () => {
         if (isTimelinePlaying.value) schedulePlayback();
     }
 
+    function replayTerritoryAtCursor(
+        date: WorldDate = currentDate.value,
+        eventId: EntityId | null = currentEventId.value,
+    ): import('@/territory/ownershipGrid').TerritoryOwnershipGrid {
+        const branch = activeBranch.value;
+        if (!branch) throw new Error('当前没有可回放的分支');
+        return territorySnapshotCache.replay(
+            `${project.value.id}/${branch.id}`,
+            project.value.countries,
+            visibleEvents.value,
+            date,
+            eventId,
+        );
+    }
+
     function commitCountryFoundation(
         input: Omit<AppendCountryFoundationInput, 'project' | 'branchId' | 'at'>,
     ): TimelineEvent {
@@ -261,6 +279,7 @@ export const useProjectStore = defineStore('project', () => {
         playTimeline,
         pauseTimeline,
         setPlaybackSpeed,
+        replayTerritoryAtCursor,
         commitCountryFoundation,
         replaceCountryDetails,
         setCountryArchiveStatus,

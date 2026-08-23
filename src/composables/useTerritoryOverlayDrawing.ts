@@ -9,7 +9,6 @@ import { useTerrainSettingsStore } from '@/stores/terrainSettings';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 import { useTerritoryOverlayStore } from '@/stores/territoryOverlay';
 import { calculateTerritoryOverlayCandidate, territoryOverlayCandidateInvalidMessage } from '@/territory/overlayCandidate';
-import { replayTerritoryOwnership } from '@/territory/ownershipReplay';
 import type { TerritoryLandMask } from '@/territory/landMask';
 import type { TerritoryOwnershipGrid } from '@/territory/ownershipGrid';
 
@@ -68,7 +67,7 @@ export function useTerritoryOverlayDrawing(
         if (!start) return overlayStore.reportDrawingError('请从地图地形内开始画线');
         let ownership: TerritoryOwnershipGrid;
         try {
-            ownership = replayTerritoryOwnership(projectStore.project.countries, projectStore.visibleEvents, projectStore.currentDate);
+            ownership = projectStore.replayTerritoryAtCursor(projectStore.currentDate, null);
         } catch {
             return overlayStore.reportDrawingError('当前领土状态无法读取，请重新载入项目');
         }

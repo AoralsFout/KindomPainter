@@ -11,7 +11,7 @@ import { TerrainRebuildScheduler } from '@/map/terrainRebuildScheduler';
 import { resolveTerrainPickDebugEnabled } from '@/map/terrainPickDebug';
 import type { TerrainPickResult } from '@/map/terrainPicker';
 import type { NormalizedPoint } from '@/domain/model';
-import { replayTerritoryHistory, replayTerritoryOwnershipAtCursor } from '@/territory/ownershipReplay';
+import { replayTerritoryHistory } from '@/territory/ownershipReplay';
 import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
 import { replayCountryNames } from '@/domain/countryNameHistory';
 
@@ -81,12 +81,7 @@ export function useMapScene(
             || project.value.countries.length === 0) {
             return null;
         }
-        const ownership = replayTerritoryOwnershipAtCursor(
-            project.value.countries,
-            visibleEvents.value,
-            currentDate.value,
-            currentEventId.value,
-        );
+        const ownership = projectStore.replayTerritoryAtCursor();
         const names = replayCountryNames(
             project.value.countries,
             visibleEvents.value,

@@ -3,7 +3,6 @@ import { defineStore } from 'pinia';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import type { EntityId, TimelineEvent, WorldProject } from '@/domain/model';
 import { territoryTerrainConfigKey } from '@/territory/derivedData';
-import { replayTerritoryOwnership } from '@/territory/ownershipReplay';
 import type { ValidTerritoryOverlayCandidate } from './territoryPreview';
 import { useProjectStore } from './project';
 import { useTerritoryDerivedStore } from './territoryDerived';
@@ -138,11 +137,7 @@ export const useTerritoryOverlayStore = defineStore('territory-overlay', () => {
         }
         let refreshed;
         try {
-            const ownership = replayTerritoryOwnership(
-                projectStore.project.countries,
-                projectStore.visibleEvents,
-                projectStore.currentDate,
-            );
+            const ownership = projectStore.replayTerritoryAtCursor(projectStore.currentDate, null);
             refreshed = calculateTerritoryOverlayCandidate({
                 landMask: derived.landMask,
                 ownership,
