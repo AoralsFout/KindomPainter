@@ -33,7 +33,7 @@ export interface PathBrushOptions {
 }
 
 export interface ArrowBrushOptions {
-    color: string;
-    width: number;
-    headSize: number;
+    kind: 'arrow' | 'text';
+    label: string;
+    notes: string;
 }

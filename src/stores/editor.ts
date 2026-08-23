@@ -25,7 +25,7 @@ export const useEditorStore = defineStore('editor', () => {
     const contentPlacementError = ref('');
     const contentPlacementStatus = ref('');
     const path = reactive<PathBrushOptions>({ name: '', kind: 'road', notes: '' });
-    const arrow = reactive<ArrowBrushOptions>({ color: '#e0533f', width: 3, headSize: 1.1 });
+    const arrow = reactive<ArrowBrushOptions>({ kind: 'arrow', label: '', notes: '' });
 
     const selectTool = (tool: ToolId) => {
         activeTool.value = tool;

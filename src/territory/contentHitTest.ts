@@ -1,4 +1,4 @@
-import type { Facility, NormalizedPoint, WorldPath } from '@/domain/model';
+import type { Facility, NormalizedPoint, WorldAnnotation, WorldPath } from '@/domain/model';
 
 export function facilityAtPoint(
     facilities: readonly Facility[],
@@ -41,6 +41,22 @@ export function pathAtPoint(
                 best = path;
             }
         }
+    }
+    return best;
+}
+
+export function annotationAtPoint(
+    annotations: readonly WorldAnnotation[],
+    point: NormalizedPoint,
+    maximumDistance = 0.025,
+): WorldAnnotation | null {
+    let best: WorldAnnotation | null = null;
+    let bestDistance = maximumDistance;
+    for (const annotation of annotations) {
+        const distance = annotation.kind === 'text'
+            ? Math.hypot(point.u - annotation.position.u, point.v - annotation.position.v)
+            : Math.min(...annotation.points.slice(1).map((end, index) => distanceToSegment(point, annotation.points[index]!, end)));
+        if (distance <= bestDistance) { bestDistance = distance; best = annotation; }
     }
     return best;
 }

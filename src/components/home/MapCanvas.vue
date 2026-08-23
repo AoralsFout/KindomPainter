@@ -40,7 +40,7 @@ import { useCountrySelectionStore } from '@/stores/countrySelection';
 import { territoryOwnerAtPoint } from '@/territory/territoryHitTest';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import { replayWorldContent } from '@/domain/contentReplay';
-import { facilityAtPoint, pathAtPoint } from '@/territory/contentHitTest';
+import { annotationAtPoint, facilityAtPoint, pathAtPoint } from '@/territory/contentHitTest';
 import { useContentSelectionStore } from '@/stores/contentSelection';
 import { isTextEditingTarget } from '@/domain/timelineKeyboard';
 
@@ -68,6 +68,7 @@ let selectionStartX = 0;
 let selectionStartY = 0;
 let selectionMoved = false;
 let pathDraft: { u: number; v: number }[] = [];
+let arrowDraft: { u: number; v: number }[] = [];
 
 function clearPathDraft(): void {
     pathDraft = [];
@@ -93,6 +94,11 @@ function finishPathDraft(): void {
     } catch (error) {
         store.reportContentPlacement('', error instanceof Error ? error.message : '路径绘制失败');
     }
+}
+
+function clearArrowDraft(): void {
+    arrowDraft = [];
+    setTerritoryStroke([], '#ef5b47');
 }
 
 function handlePointerDown(event: PointerEvent): void {
@@ -135,6 +141,41 @@ function handlePointerDown(event: PointerEvent): void {
         if (event.detail >= 2) finishPathDraft();
         return;
     }
+    if (event.button === 0 && store.activeTool === 'arrow') {
+        const pick = pickTerrain(event.clientX, event.clientY);
+        if (!pick) {
+            store.reportContentPlacement('', '请在地图地表内放置标注');
+            return;
+        }
+        try {
+            if (store.arrow.kind === 'text') {
+                const annotation = projectStore.commitWorldAnnotation({ annotation: {
+                    kind: 'text', text: store.arrow.label,
+                    position: { u: pick.u, v: pick.v }, notes: store.arrow.notes,
+                } });
+                countrySelectionStore.clearSelection();
+                contentSelectionStore.selectAnnotation(annotation.id);
+                store.reportContentPlacement(`已放置文字标注“${annotation.kind === 'text' ? annotation.text : store.arrow.label}”`);
+            } else {
+                arrowDraft.push({ u: pick.u, v: pick.v });
+                setTerritoryStroke(arrowDraft, '#ef5b47');
+                if (arrowDraft.length < 2) store.reportContentPlacement('已设置箭头起点；请单击终点');
+                else {
+                    const annotation = projectStore.commitWorldAnnotation({ annotation: {
+                        kind: 'arrow', name: store.arrow.label,
+                        points: arrowDraft, notes: store.arrow.notes,
+                    } });
+                    countrySelectionStore.clearSelection();
+                    contentSelectionStore.selectAnnotation(annotation.id);
+                    clearArrowDraft();
+                    store.reportContentPlacement(`已创建${annotation.kind === 'arrow' ? annotation.name || '未命名箭头' : '箭头'}`);
+                }
+            }
+        } catch (error) {
+            store.reportContentPlacement('', error instanceof Error ? error.message : '标注创建失败');
+        }
+        return;
+    }
     drawing.handlePointerDown(event);
     overlayDrawing.handlePointerDown(event);
 }
@@ -169,6 +210,13 @@ function handlePointerUp(event: PointerEvent): void {
         store.openRightPanelTab('inspector');
         return;
     }
+    const annotation = annotationAtPoint(content.annotations, pick);
+    if (annotation) {
+        countrySelectionStore.clearSelection();
+        contentSelectionStore.selectAnnotation(annotation.id);
+        store.openRightPanelTab('inspector');
+        return;
+    }
     const path = pathAtPoint(content.paths, pick);
     if (path) {
         countrySelectionStore.clearSelection();
@@ -188,21 +236,26 @@ function handlePointerUp(event: PointerEvent): void {
 }
 
 function handleContentKeydown(event: KeyboardEvent): void {
-    if (store.activeTool !== 'path') return;
     if (isTextEditingTarget(event.target)) return;
-    if (event.key === 'Enter') {
+    if (store.activeTool === 'path' && event.key === 'Enter') {
         event.preventDefault();
         finishPathDraft();
-    } else if (event.key === 'Escape') {
+    } else if (store.activeTool === 'path' && event.key === 'Escape') {
         event.preventDefault();
         clearPathDraft();
         store.reportContentPlacement('已取消当前路径');
+    } else if (store.activeTool === 'arrow' && event.key === 'Escape') {
+        event.preventDefault();
+        clearArrowDraft();
+        store.reportContentPlacement('已取消当前箭头');
     }
 }
 
 watch(() => store.activeTool, (tool) => {
     if (tool !== 'path') clearPathDraft();
+    if (tool !== 'arrow') clearArrowDraft();
 });
+watch(() => store.arrow.kind, () => clearArrowDraft());
 onMounted(() => window.addEventListener('keydown', handleContentKeydown));
 onUnmounted(() => window.removeEventListener('keydown', handleContentKeydown));
 

@@ -46,7 +46,7 @@ export function useMapScene(
         territoryDerivedStore,
     );
     const { activePreview } = storeToRefs(territoryPreviewStore);
-    const { selectedFacilityId, selectedPathId } = storeToRefs(contentSelectionStore);
+    const { selectedFacilityId, selectedPathId, selectedAnnotationId } = storeToRefs(contentSelectionStore);
     const sceneInput = computed(() => ({
         terrain: effectiveTerrain.value,
         resolution: terrainMeshResolution(isPreviewing.value ? 'verylow' : terrainMeshQuality.value),
@@ -115,6 +115,10 @@ export function useMapScene(
         paths: replayWorldContent(visibleEvents.value, currentDate.value, currentEventId.value).paths,
         selectedId: selectedPathId.value,
     }));
+    const annotationInput = computed(() => ({
+        annotations: replayWorldContent(visibleEvents.value, currentDate.value, currentEventId.value).annotations,
+        selectedId: selectedAnnotationId.value,
+    }));
     let mapScene: MapScene | null = null;
     const terrainPickDebugAvailable = import.meta.env.DEV;
     const terrainPickDebugEnabled = computed(() => resolveTerrainPickDebugEnabled(
@@ -149,6 +153,9 @@ export function useMapScene(
     watch(pathInput, ({ paths, selectedId }) => {
         mapScene?.setWorldPaths(paths, selectedId);
     });
+    watch(annotationInput, ({ annotations, selectedId }) => {
+        mapScene?.setAnnotations(annotations, selectedId);
+    });
 
     watch(activeTool, (tool) => {
         mapScene?.setPanEnabled(tool === 'cursor');
@@ -182,6 +189,7 @@ export function useMapScene(
         mapScene.setTerritoryPreview(territoryPreviewInput.value);
         mapScene.setFacilities(facilityInput.value.facilities, facilityInput.value.selectedId);
         mapScene.setWorldPaths(pathInput.value.paths, pathInput.value.selectedId);
+        mapScene.setAnnotations(annotationInput.value.annotations, annotationInput.value.selectedId);
         mapScene.setPanEnabled(activeTool.value === 'cursor');
         if (terrainPickDebugAvailable) {
             canvas.addEventListener('pointermove', handleTerrainPickDebug);

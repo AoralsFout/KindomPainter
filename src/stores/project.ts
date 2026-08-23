@@ -21,6 +21,7 @@ import { createBranch, renameBranch } from '@/domain/branchManagement';
 import { TerritorySnapshotCache } from '@/territory/snapshotCache';
 import { appendFacility, type AppendFacilityInput } from '@/domain/facility';
 import { appendWorldPath, type AppendWorldPathInput } from '@/domain/path';
+import { appendWorldAnnotation, type AppendAnnotationInput } from '@/domain/annotation';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -287,6 +288,15 @@ export const useProjectStore = defineStore('project', () => {
         return commit.path;
     }
 
+    function commitWorldAnnotation(
+        input: Omit<AppendAnnotationInput, 'project' | 'branchId' | 'at'>,
+    ): import('@/domain/model').WorldAnnotation {
+        if (currentEventId.value) throw new Error('请先回到该年份末再创建或编辑标注');
+        const commit = appendWorldAnnotation({ ...input, project: project.value, branchId: activeBranchId.value, at: currentDate.value });
+        project.value = commit.project;
+        return commit.annotation;
+    }
+
     return {
         project,
         activeBranchId,
@@ -317,5 +327,6 @@ export const useProjectStore = defineStore('project', () => {
         commitEventRevision,
         commitFacility,
         commitWorldPath,
+        commitWorldAnnotation,
     };
 });

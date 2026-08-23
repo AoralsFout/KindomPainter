@@ -37,7 +37,7 @@ const {
 } = storeToRefs(editorStore);
 const { phase: countryCreationPhase, pendingCountry } = storeToRefs(countryCreationStore);
 const { selectedCountry } = storeToRefs(countrySelectionStore);
-const { selectedFacilityId, selectedPathId } = storeToRefs(contentSelectionStore);
+const { selectedFacilityId, selectedPathId, selectedAnnotationId } = storeToRefs(contentSelectionStore);
 const { project, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
 const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
     territoryDerivedStore,
@@ -85,6 +85,18 @@ const pathInspectorVisible = computed(() => (
     && activeTool.value === 'cursor'
     && countryCreationPhase.value === 'idle'
 ));
+const selectedAnnotation = computed(() => visibleContent.value.annotations.find(
+    (annotation) => annotation.id === selectedAnnotationId.value,
+) ?? null);
+const annotationInspectorVisible = computed(() => (
+    selectedAnnotation.value !== null
+    && activeTool.value === 'cursor'
+    && countryCreationPhase.value === 'idle'
+));
+const annotationLabelDraft = ref('');
+const annotationNotesDraft = ref('');
+const annotationEditStatus = ref('');
+const annotationEditError = ref('');
 const foundationDate = computed(() => {
     const country = selectedCountry.value;
     const branch = activeBranch.value;
@@ -146,6 +158,32 @@ watch([selectedCountry, selectedCountryName], ([country, historicalName]) => {
     countryDetailsStatus.value = '';
     archiveConfirmationShown.value = false;
 }, { immediate: true, flush: 'sync' });
+
+watch([selectedAnnotationId, currentDate, currentEventId], () => {
+    const annotation = selectedAnnotation.value;
+    annotationLabelDraft.value = annotation?.kind === 'text' ? annotation.text : annotation?.name ?? '';
+    annotationNotesDraft.value = annotation?.notes ?? '';
+    annotationEditStatus.value = '';
+    annotationEditError.value = '';
+}, { immediate: true });
+
+function saveAnnotation(): void {
+    const annotation = selectedAnnotation.value;
+    if (!annotation) return;
+    try {
+        projectStore.commitWorldAnnotation({
+            annotationId: annotation.id,
+            annotation: annotation.kind === 'text'
+                ? { ...annotation, text: annotationLabelDraft.value, notes: annotationNotesDraft.value }
+                : { ...annotation, name: annotationLabelDraft.value, notes: annotationNotesDraft.value },
+        });
+        annotationEditError.value = '';
+        annotationEditStatus.value = '标注修改已写入当前年份';
+    } catch (error) {
+        annotationEditStatus.value = '';
+        annotationEditError.value = error instanceof Error ? error.message : '标注无法保存';
+    }
+}
 
 function saveCountryDetails(): void {
     const country = selectedCountry.value;
@@ -322,13 +360,16 @@ function retainHistoryAndApply(): void {
 
         <template v-if="rightPanelTab === 'inspector'">
             <header class="panel-header">
-                <h2>{{ pathInspectorVisible ? '路径检查器' : facilityInspectorVisible ? '设施检查器' : countryInspectorVisible ? '国家检查器' : '工具设置' }}</h2>
+                <h2>{{ annotationInspectorVisible ? '标注检查器' : pathInspectorVisible ? '路径检查器' : facilityInspectorVisible ? '设施检查器' : countryInspectorVisible ? '国家检查器' : '工具设置' }}</h2>
                 <span
                     v-if="countryInspectorVisible"
                     class="country-inspector-color"
                     :style="{ backgroundColor: selectedCountry?.color }"
                     aria-hidden="true"
                 ></span>
+                <span v-else-if="annotationInspectorVisible" class="tool-name">
+                    {{ selectedAnnotation?.kind === 'text' ? '文字' : '箭头' }}
+                </span>
                 <span v-else-if="pathInspectorVisible" class="tool-name">
                     {{ selectedPath ? PATH_KIND_LABELS[selectedPath.kind] : '' }}
                 </span>
@@ -338,7 +379,30 @@ function retainHistoryAndApply(): void {
                 <span v-else class="tool-name">{{ activeToolDef.label }}</span>
             </header>
 
-            <section v-if="pathInspectorVisible && selectedPath" class="facility-inspector">
+            <section v-if="annotationInspectorVisible && selectedAnnotation" class="facility-inspector">
+                <div class="facility-identity">
+                    <span class="annotation-marker" aria-hidden="true">{{ selectedAnnotation.kind === 'text' ? '文' : '➜' }}</span>
+                    <div>
+                        <strong>{{ selectedAnnotation.kind === 'text' ? selectedAnnotation.text : selectedAnnotation.name || '未命名箭头' }}</strong>
+                        <small>{{ selectedAnnotation.kind === 'text' ? '叙事文字' : `${selectedAnnotation.points.length} 点叙事箭头` }}</small>
+                    </div>
+                </div>
+                <form class="country-details-form" @submit.prevent="saveAnnotation">
+                    <label class="stacked-field">
+                        <span>{{ selectedAnnotation.kind === 'text' ? '文字内容' : '箭头名称' }}</span>
+                        <input v-model="annotationLabelDraft" type="text" maxlength="120" aria-label="标注内容" />
+                    </label>
+                    <label class="stacked-field">
+                        <span>备注</span>
+                        <textarea v-model="annotationNotesDraft" rows="4" aria-label="标注检查器备注"></textarea>
+                    </label>
+                    <p v-if="annotationEditError" class="message error" role="alert">{{ annotationEditError }}</p>
+                    <p v-if="annotationEditStatus" class="message success" role="status">{{ annotationEditStatus }}</p>
+                    <button class="primary-btn" type="submit">保存为当前年份事件</button>
+                </form>
+            </section>
+
+            <section v-else-if="pathInspectorVisible && selectedPath" class="facility-inspector">
                 <div class="facility-identity">
                     <span class="path-marker" aria-hidden="true">╱</span>
                     <div>
@@ -582,22 +646,26 @@ function retainHistoryAndApply(): void {
                     <p v-if="contentPlacementStatus" class="message success" role="status">{{ contentPlacementStatus }}</p>
                 </section>
 
-                <section v-else class="prop-group">
-                    <label class="prop-row">
-                        <span class="prop-label">箭头颜色</span>
-                        <input v-model="editorStore.arrow.color" type="color" class="color-input" />
+                <section v-else-if="activeTool === 'arrow'" class="prop-group">
+                    <div class="segmented annotation-kind">
+                        <button type="button" class="seg-btn" :class="{ active: editorStore.arrow.kind === 'arrow' }" @click="editorStore.arrow.kind = 'arrow'">箭头</button>
+                        <button type="button" class="seg-btn" :class="{ active: editorStore.arrow.kind === 'text' }" @click="editorStore.arrow.kind = 'text'">文字</button>
+                    </div>
+                    <label class="stacked-field">
+                        <span>{{ editorStore.arrow.kind === 'text' ? '文字内容' : '箭头名称（可选）' }}</span>
+                        <input v-model="editorStore.arrow.label" type="text" maxlength="120" aria-label="标注文字" />
                     </label>
-                    <label class="prop-row">
-                        <span class="prop-label">线宽</span>
-                        <input v-model.number="editorStore.arrow.width" type="range" min="1" max="10" step="0.5" />
-                        <span class="prop-value">{{ editorStore.arrow.width.toFixed(1) }}</span>
+                    <label class="stacked-field">
+                        <span>备注</span>
+                        <textarea v-model="editorStore.arrow.notes" rows="4" maxlength="400" aria-label="标注备注"></textarea>
                     </label>
-                    <label class="prop-row">
-                        <span class="prop-label">箭头大小</span>
-                        <input v-model.number="editorStore.arrow.headSize" type="range" min="0.5" max="2.5"
-                            step="0.1" />
-                        <span class="prop-value">{{ editorStore.arrow.headSize.toFixed(1) }}</span>
-                    </label>
+                    <div class="rule-card">
+                        <strong>只表达叙事</strong>
+                        <p v-if="editorStore.arrow.kind === 'arrow'">依次单击起点和终点创建箭头；它不会触发移动或游戏指令。</p>
+                        <p v-else>填写文字后单击地表放置；它不会改变国家或领土。</p>
+                    </div>
+                    <p v-if="contentPlacementError" class="message error" role="alert">{{ contentPlacementError }}</p>
+                    <p v-if="contentPlacementStatus" class="message success" role="status">{{ contentPlacementStatus }}</p>
                 </section>
             </template>
         </template>
@@ -793,6 +861,22 @@ function retainHistoryAndApply(): void {
     color: #f0a33b;
     font-size: 1.7vw;
     font-weight: 700;
+}
+
+.annotation-marker {
+    display: grid;
+    width: 1.7vw;
+    height: 1.7vw;
+    place-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: #ef5b47;
+    font-size: 0.72vw;
+    font-weight: 700;
+}
+
+.annotation-kind {
+    width: 100%;
 }
 
 .facility-notes {

@@ -28,6 +28,8 @@ import { FacilityLayer } from './facilityLayer';
 import type { Facility } from '@/domain/model';
 import type { WorldPath } from '@/domain/model';
 import { WorldPathLayer } from './worldPathLayer';
+import { AnnotationLayer } from './annotationLayer';
+import type { WorldAnnotation } from '@/domain/model';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -60,6 +62,7 @@ export class MapScene {
     private readonly countryLabelLayer: CountryLabelLayer;
     private readonly facilityLayer: FacilityLayer;
     private readonly worldPathLayer: WorldPathLayer;
+    private readonly annotationLayer: AnnotationLayer;
     private readonly waterGeometry: THREE.PlaneGeometry;
     private readonly waterMaterial: THREE.MeshStandardMaterial;
     private readonly skyTexture: THREE.CanvasTexture;
@@ -116,6 +119,8 @@ export class MapScene {
         this.scene.add(this.facilityLayer.group);
         this.worldPathLayer = new WorldPathLayer(this.terrainWorldHeight);
         this.scene.add(this.worldPathLayer.group);
+        this.annotationLayer = new AnnotationLayer(this.terrainWorldHeight);
+        this.scene.add(this.annotationLayer.group);
 
         if (terrainPickDebugAvailable) {
             this.terrainPickMarkerGeometry = new THREE.SphereGeometry(0.035, 12, 8);
@@ -171,6 +176,7 @@ export class MapScene {
         this.countryLabelLayer.reproject(this.terrainWorldHeight);
         this.facilityLayer.reproject(this.terrainWorldHeight);
         this.worldPathLayer.reproject(this.terrainWorldHeight);
+        this.annotationLayer.reproject(this.terrainWorldHeight);
         this.clearTerrainPickDebug();
         previousGeometry.dispose();
     }
@@ -205,6 +211,11 @@ export class MapScene {
     setWorldPaths(paths: readonly WorldPath[], selectedId: string | null): void {
         if (this.disposed) return;
         this.worldPathLayer.show(paths, selectedId);
+    }
+
+    setAnnotations(annotations: readonly WorldAnnotation[], selectedId: string | null): void {
+        if (this.disposed) return;
+        this.annotationLayer.show(annotations, selectedId);
     }
 
     setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void {
@@ -259,6 +270,7 @@ export class MapScene {
         this.countryLabelLayer.dispose();
         this.facilityLayer.dispose();
         this.worldPathLayer.dispose();
+        this.annotationLayer.dispose();
         this.terrain.geometry.dispose();
         this.terrainMaterial.dispose();
         this.terrainPickMarkerGeometry?.dispose();
