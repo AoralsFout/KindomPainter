@@ -15,11 +15,13 @@ import { storeToRefs } from 'pinia';
 import { ref } from 'vue';
 import { useProjectPersistence } from '@/composables/useProjectPersistence';
 import type { MapExportOptions } from '@/map/mapExport';
+import { useCommandKeyboard } from '@/composables/useCommandKeyboard';
 
 useTerritoryDerivedStore().start();
 useTimelineKeyboard();
 useToolKeyboard();
 useProjectPersistence();
+useCommandKeyboard();
 const editorStore = useEditorStore();
 const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
 const mapCanvas = ref<InstanceType<typeof MapCanvas> | null>(null);

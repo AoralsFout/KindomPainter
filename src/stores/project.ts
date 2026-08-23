@@ -22,6 +22,7 @@ import { TerritorySnapshotCache } from '@/territory/snapshotCache';
 import { appendFacility, type AppendFacilityInput } from '@/domain/facility';
 import { appendWorldPath, type AppendWorldPathInput } from '@/domain/path';
 import { appendWorldAnnotation, type AppendAnnotationInput } from '@/domain/annotation';
+import { ProjectCommandHistory, type ProjectSessionSnapshot } from '@/domain/commandHistory';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -34,6 +35,32 @@ export const useProjectStore = defineStore('project', () => {
     const playbackSpeed = ref<0.5 | 1 | 2 | 4>(1);
     let playbackTimer: ReturnType<typeof setInterval> | null = null;
     const territorySnapshotCache = new TerritorySnapshotCache();
+    const commandHistory = new ProjectCommandHistory();
+    const canUndo = ref(false);
+    const canRedo = ref(false);
+    const undoLabel = ref('');
+    const redoLabel = ref('');
+
+    function syncCommandHistory(): void {
+        canUndo.value = commandHistory.canUndo;
+        canRedo.value = commandHistory.canRedo;
+        undoLabel.value = commandHistory.undoLabel;
+        redoLabel.value = commandHistory.redoLabel;
+    }
+
+    function sessionSnapshot(projectValue = project.value, branchId = activeBranchId.value): ProjectSessionSnapshot {
+        return { project: projectValue, activeBranchId: branchId };
+    }
+
+    function applyCommand(nextProject: WorldProject, label: string, nextBranchId = activeBranchId.value): void {
+        const before = sessionSnapshot();
+        const after = sessionSnapshot(nextProject, nextBranchId);
+        commandHistory.record({ label, before, after });
+        project.value = nextProject;
+        activeBranchId.value = nextBranchId;
+        currentEventId.value = null;
+        syncCommandHistory();
+    }
 
     const rootBranch = computed(() => (
         project.value.branches.find((branch) => branch.id === project.value.rootBranchId)
@@ -61,10 +88,12 @@ export const useProjectStore = defineStore('project', () => {
         }
 
         territorySnapshotCache.clear();
+        commandHistory.clear();
         project.value = nextProject;
         activeBranchId.value = nextProject.rootBranchId;
         currentDate.value = { year: 0 };
         currentEventId.value = null;
+        syncCommandHistory();
     }
 
     function createNewProject(input: CreateWorldProjectInput = {}): void {
@@ -81,7 +110,7 @@ export const useProjectStore = defineStore('project', () => {
                 result.issues,
             );
         }
-        project.value = nextProject;
+        applyCommand(nextProject, '修改地形');
     }
 
     function selectBranch(branchId: EntityId): void {
@@ -103,15 +132,14 @@ export const useProjectStore = defineStore('project', () => {
             name,
             ...(branchId ? { branchId } : {}),
         });
-        project.value = result.project;
-        activeBranchId.value = result.branch.id;
+        applyCommand(result.project, `创建世界线“${result.branch.name}”`, result.branch.id);
         return result.branch;
     }
 
     function renameActiveBranch(name: string): void {
         const branch = activeBranch.value;
         if (!branch) throw new Error('当前没有可重命名的分支');
-        project.value = renameBranch(project.value, branch.id, name);
+        applyCommand(renameBranch(project.value, branch.id, name), '重命名世界线');
     }
 
     function setCurrentDate(date: WorldDate): void {
@@ -218,7 +246,7 @@ export const useProjectStore = defineStore('project', () => {
             branchId: activeBranchId.value,
             at: currentDate.value,
         });
-        project.value = commit.project;
+        applyCommand(commit.project, `建立国家“${input.country.name}”`);
         return commit.event;
     }
 
@@ -231,12 +259,12 @@ export const useProjectStore = defineStore('project', () => {
             at: currentDate.value,
             countryId,
         });
-        project.value = commit.project;
+        applyCommand(commit.project, '修改国家资料');
         return commit.event;
     }
 
     function setCountryArchiveStatus(countryId: EntityId, archived: boolean): void {
-        project.value = setCountryArchived(project.value, countryId, archived);
+        applyCommand(setCountryArchived(project.value, countryId, archived), archived ? '归档国家' : '恢复国家');
     }
 
     function commitTerritoryOverlay(
@@ -248,7 +276,7 @@ export const useProjectStore = defineStore('project', () => {
             branchId: activeBranchId.value,
             at: currentDate.value,
         });
-        project.value = commit.project;
+        applyCommand(commit.project, `提交领土事件“${commit.event.title}”`);
         return commit.event;
     }
 
@@ -256,7 +284,7 @@ export const useProjectStore = defineStore('project', () => {
         input: Omit<AppendEventRevisionInput, 'project' | 'branchId' | 'at'>,
     ): TimelineEvent {
         const commit = appendEventRevision({ ...input, project: project.value, branchId: activeBranchId.value, at: currentDate.value });
-        project.value = commit.project;
+        applyCommand(commit.project, `修订历史事件“${commit.event.title}”`);
         return commit.event;
     }
 
@@ -270,7 +298,7 @@ export const useProjectStore = defineStore('project', () => {
             branchId: activeBranchId.value,
             at: currentDate.value,
         });
-        project.value = commit.project;
+        applyCommand(commit.project, `放置设施“${commit.facility.name}”`);
         return commit.facility;
     }
 
@@ -284,7 +312,7 @@ export const useProjectStore = defineStore('project', () => {
             branchId: activeBranchId.value,
             at: currentDate.value,
         });
-        project.value = commit.project;
+        applyCommand(commit.project, `绘制路径“${commit.path.name || '未命名路径'}”`);
         return commit.path;
     }
 
@@ -293,9 +321,25 @@ export const useProjectStore = defineStore('project', () => {
     ): import('@/domain/model').WorldAnnotation {
         if (currentEventId.value) throw new Error('请先回到该年份末再创建或编辑标注');
         const commit = appendWorldAnnotation({ ...input, project: project.value, branchId: activeBranchId.value, at: currentDate.value });
-        project.value = commit.project;
+        applyCommand(commit.project, `${input.annotationId ? '编辑' : '创建'}标注`);
         return commit.annotation;
     }
+
+    function restoreCommandSnapshot(snapshot: ProjectSessionSnapshot | null): boolean {
+        if (!snapshot) return false;
+        pauseTimeline();
+        territorySnapshotCache.clear();
+        project.value = snapshot.project;
+        activeBranchId.value = snapshot.project.branches.some((branch) => branch.id === snapshot.activeBranchId)
+            ? snapshot.activeBranchId
+            : snapshot.project.rootBranchId;
+        currentEventId.value = null;
+        syncCommandHistory();
+        return true;
+    }
+
+    function undo(): boolean { return restoreCommandSnapshot(commandHistory.undo()); }
+    function redo(): boolean { return restoreCommandSnapshot(commandHistory.redo()); }
 
     return {
         project,
@@ -304,6 +348,10 @@ export const useProjectStore = defineStore('project', () => {
         currentEventId,
         isTimelinePlaying,
         playbackSpeed,
+        canUndo,
+        canRedo,
+        undoLabel,
+        redoLabel,
         rootBranch,
         activeBranch,
         visibleEvents,
@@ -328,5 +376,7 @@ export const useProjectStore = defineStore('project', () => {
         commitFacility,
         commitWorldPath,
         commitWorldAnnotation,
+        undo,
+        redo,
     };
 });

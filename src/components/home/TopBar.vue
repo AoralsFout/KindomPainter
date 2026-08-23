@@ -75,6 +75,8 @@ function exportPng(): void {
         <div class="top-actions">
             <button type="button" class="top-button" @click="exportProject">导出项目</button>
             <button type="button" class="top-button" @click="importInput?.click()">导入项目</button>
+            <button type="button" class="top-button" :disabled="!projectStore.canUndo" :title="projectStore.undoLabel ? `撤销：${projectStore.undoLabel}` : '没有可撤销操作'" @click="projectStore.undo">撤销</button>
+            <button type="button" class="top-button" :disabled="!projectStore.canRedo" :title="projectStore.redoLabel ? `重做：${projectStore.redoLabel}` : '没有可重做操作'" @click="projectStore.redo">重做</button>
             <select v-model="pngResolution" class="top-select" aria-label="PNG 分辨率">
                 <option v-for="resolution in MAP_EXPORT_RESOLUTIONS" :key="resolution.label" :value="`${resolution.width}x${resolution.height}`">{{ resolution.label }}</option>
             </select>
@@ -135,6 +137,8 @@ function exportPng(): void {
     font-size: 0.64vw;
     cursor: pointer;
 }
+
+.top-button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .top-select {
     padding: 0.22vw 0.35vw;

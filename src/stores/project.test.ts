@@ -132,6 +132,20 @@ describe('project store', () => {
         expect(store.project.terrain).toEqual(originalTerrain);
     });
 
+    it('undoes and redoes project commands without adding timeline events', () => {
+        const store = useProjectStore();
+        const originalSeed = store.project.terrain.seed;
+        store.replaceTerrainConfig({ ...store.project.terrain, seed: 'undoable-seed' });
+
+        expect(store.canUndo).toBe(true);
+        expect(store.project.branches[0]!.events).toHaveLength(0);
+        expect(store.undo()).toBe(true);
+        expect(store.project.terrain.seed).toBe(originalSeed);
+        expect(store.project.branches[0]!.events).toHaveLength(0);
+        expect(store.redo()).toBe(true);
+        expect(store.project.terrain.seed).toBe('undoable-seed');
+    });
+
     it('records a validated country rename without changing editing context', () => {
         const store = useProjectStore();
         store.replaceProject(makeEmptyProjectFixture({
