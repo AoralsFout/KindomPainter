@@ -64,6 +64,7 @@ const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
     display: grid;
     grid-template-rows: 3vw 1fr 4.5vw;
     pointer-events: none;
+    user-select: none;
 }
 
 .ui-mid {
@@ -81,11 +82,14 @@ const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
 }
 
 /* 面板区域重新接收鼠标事件 */
-.ui-top,
 .ui-left,
-.ui-right,
-.ui-bottom {
+.ui-right {
     pointer-events: auto;
+}
+
+.ui-top,
+.ui-bottom {
+    pointer-events: none;
 }
 
 .ui-left {

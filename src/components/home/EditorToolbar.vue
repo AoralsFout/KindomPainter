@@ -50,6 +50,7 @@ const shortcuts: Readonly<Record<ToolId, string>> = Object.freeze({
     box-shadow: 0 -0.3vw 1.2vw rgba(0, 0, 0, 0.18);
     border: 1px solid rgba(0, 0, 0, 0.08);
     border-bottom: none;
+    pointer-events: auto;
 }
 
 .tool-item {
