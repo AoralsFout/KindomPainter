@@ -12,10 +12,12 @@ import { useTimelineKeyboard } from '@/composables/useTimelineKeyboard';
 import { useToolKeyboard } from '@/composables/useToolKeyboard';
 import { useEditorStore } from '@/stores/editor';
 import { storeToRefs } from 'pinia';
+import { useProjectPersistence } from '@/composables/useProjectPersistence';
 
 useTerritoryDerivedStore().start();
 useTimelineKeyboard();
 useToolKeyboard();
+useProjectPersistence();
 const editorStore = useEditorStore();
 const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
 </script>

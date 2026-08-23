@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useTerrainSettingsStore } from '@/stores/terrainSettings';
+import { useProjectPersistenceStore } from '@/stores/projectPersistence';
 
 const terrainSettings = useTerrainSettingsStore();
+const persistence = useProjectPersistenceStore();
 </script>
 
 <template>
@@ -10,6 +12,9 @@ const terrainSettings = useTerrainSettingsStore();
             王国绘师<span class="app-subtitle">Kingdom Painter</span>
         </h1>
         <div class="top-actions">
+            <span class="save-status" :class="persistence.status" :title="persistence.error" role="status">
+                {{ persistence.label }}
+            </span>
             <span v-if="terrainSettings.hasChanges" class="preview-badge">预览中</span>
         </div>
     </header>
@@ -69,4 +74,15 @@ const terrainSettings = useTerrainSettingsStore();
     border-radius: 999px;
     padding: 0.14vw 0.45vw;
 }
+
+.save-status {
+    padding: 0.14vw 0.45vw;
+    border-radius: 999px;
+    color: #49617f;
+    background: rgb(255 255 255 / 72%);
+    font-size: 0.64vw;
+}
+
+.save-status.error { color: #9f2d2d; background: #fde8e8; }
+.save-status.saving, .save-status.loading { color: #8a5313; background: #fff2cc; }
 </style>
