@@ -1,6 +1,7 @@
 // 底部工具栏的可用工具
 export type ToolId = 'cursor' | 'country' | 'facility' | 'path' | 'arrow';
 export type RightPanelTab = 'inspector' | 'terrain' | 'display';
+import type { FacilityKind } from '@/domain/model';
 
 export interface ToolDef {
     id: ToolId;
@@ -18,12 +19,10 @@ export const TOOL_LIST: readonly ToolDef[] = [
 
 // —— 各画笔的可配置属性(右侧面板编辑) ——
 
-export type FacilityShape = 'circle' | 'square' | 'triangle';
-
 export interface FacilityBrushOptions {
-    color: string;
-    size: number;
-    shape: FacilityShape;
+    name: string;
+    kind: FacilityKind;
+    notes: string;
 }
 
 export type PathLineStyle = 'solid' | 'dashed';

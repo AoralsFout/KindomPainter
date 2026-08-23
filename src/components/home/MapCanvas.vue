@@ -37,6 +37,9 @@ import { useProjectStore } from '@/stores/project';
 import { useCountrySelectionStore } from '@/stores/countrySelection';
 import { territoryOwnerAtPoint } from '@/territory/territoryHitTest';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
+import { replayWorldContent } from '@/domain/contentReplay';
+import { facilityAtPoint } from '@/territory/contentHitTest';
+import { useContentSelectionStore } from '@/stores/contentSelection';
 
 const containerRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -45,6 +48,7 @@ const countryCreationStore = useCountryCreationStore();
 const overlayStore = useTerritoryOverlayStore();
 const projectStore = useProjectStore();
 const countrySelectionStore = useCountrySelectionStore();
+const contentSelectionStore = useContentSelectionStore();
 
 // 三维地图场景:地形、光照、海面、天空与摄像机交互
 const {
@@ -68,6 +72,27 @@ function handlePointerDown(event: PointerEvent): void {
         selectionStartY = event.clientY;
         selectionMoved = false;
     }
+    if (event.button === 0 && store.activeTool === 'facility') {
+        const pick = pickTerrain(event.clientX, event.clientY);
+        if (!pick) {
+            store.reportContentPlacement('', '请在地图地表内放置设施');
+            return;
+        }
+        try {
+            const facility = projectStore.commitFacility({
+                kind: store.facility.kind,
+                name: store.facility.name,
+                notes: store.facility.notes,
+                position: { u: pick.u, v: pick.v },
+            });
+            countrySelectionStore.clearSelection();
+            contentSelectionStore.selectFacility(facility.id);
+            store.reportContentPlacement(`已放置${facility.name}`);
+        } catch (error) {
+            store.reportContentPlacement('', error instanceof Error ? error.message : '设施放置失败');
+        }
+        return;
+    }
     drawing.handlePointerDown(event);
     overlayDrawing.handlePointerDown(event);
 }
@@ -90,10 +115,24 @@ function handlePointerUp(event: PointerEvent): void {
     const pick = pickTerrain(event.clientX, event.clientY);
     const branch = projectStore.activeBranch;
     if (!pick || !branch) return;
+    const content = replayWorldContent(
+        projectStore.visibleEvents,
+        projectStore.currentDate,
+        projectStore.currentEventId,
+    );
+    const facility = facilityAtPoint(content.facilities, pick);
+    if (facility) {
+        countrySelectionStore.clearSelection();
+        contentSelectionStore.selectFacility(facility.id);
+        store.openRightPanelTab('inspector');
+        return;
+    }
+    contentSelectionStore.clear();
     const ownership = projectStore.replayTerritoryAtCursor();
     const ownerId = territoryOwnerAtPoint(ownership, pick);
     if (!ownerId || ownerId === UNCLAIMED_COUNTRY_ID) countrySelectionStore.clearSelection();
     else {
+        contentSelectionStore.clear();
         countrySelectionStore.selectCountry(ownerId);
         store.openRightPanelTab('inspector');
     }

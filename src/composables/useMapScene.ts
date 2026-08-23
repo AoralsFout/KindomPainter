@@ -14,6 +14,8 @@ import type { NormalizedPoint } from '@/domain/model';
 import { replayTerritoryHistory } from '@/territory/ownershipReplay';
 import { TERRITORY_GRID_CELL_COUNT } from '@/territory/gridConfig';
 import { replayCountryNames } from '@/domain/countryNameHistory';
+import { replayWorldContent } from '@/domain/contentReplay';
+import { useContentSelectionStore } from '@/stores/contentSelection';
 
 export interface MapSceneBindings {
     terrainPickDebugAvailable: boolean;
@@ -32,6 +34,7 @@ export function useMapScene(
     const terrainSettingsStore = useTerrainSettingsStore();
     const territoryDerivedStore = useTerritoryDerivedStore();
     const territoryPreviewStore = useTerritoryPreviewStore();
+    const contentSelectionStore = useContentSelectionStore();
     const {
         activeTool,
         terrainMeshQuality,
@@ -43,6 +46,7 @@ export function useMapScene(
         territoryDerivedStore,
     );
     const { activePreview } = storeToRefs(territoryPreviewStore);
+    const { selectedFacilityId } = storeToRefs(contentSelectionStore);
     const sceneInput = computed(() => ({
         terrain: effectiveTerrain.value,
         resolution: terrainMeshResolution(isPreviewing.value ? 'verylow' : terrainMeshQuality.value),
@@ -99,6 +103,14 @@ export function useMapScene(
             })),
         };
     });
+    const facilityInput = computed(() => ({
+        facilities: replayWorldContent(
+            visibleEvents.value,
+            currentDate.value,
+            currentEventId.value,
+        ).facilities,
+        selectedId: selectedFacilityId.value,
+    }));
     let mapScene: MapScene | null = null;
     const terrainPickDebugAvailable = import.meta.env.DEV;
     const terrainPickDebugEnabled = computed(() => resolveTerrainPickDebugEnabled(
@@ -125,6 +137,10 @@ export function useMapScene(
 
     watch(territoryOwnershipInput, (input) => {
         mapScene?.setTerritoryOwnership(input);
+    });
+
+    watch(facilityInput, ({ facilities, selectedId }) => {
+        mapScene?.setFacilities(facilities, selectedId);
     });
 
     watch(activeTool, (tool) => {
@@ -157,6 +173,7 @@ export function useMapScene(
         mapScene.setTerrainPickDebugEnabled(terrainPickDebugEnabled.value);
         mapScene.setTerritoryOwnership(territoryOwnershipInput.value);
         mapScene.setTerritoryPreview(territoryPreviewInput.value);
+        mapScene.setFacilities(facilityInput.value.facilities, facilityInput.value.selectedId);
         mapScene.setPanEnabled(activeTool.value === 'cursor');
         if (terrainPickDebugAvailable) {
             canvas.addEventListener('pointermove', handleTerrainPickDebug);

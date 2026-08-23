@@ -19,6 +19,7 @@ import { appendEventRevision, type AppendEventRevisionInput } from '@/domain/eve
 import { resolveVisibleBranchEvents } from '@/domain/branchVisibility';
 import { createBranch, renameBranch } from '@/domain/branchManagement';
 import { TerritorySnapshotCache } from '@/territory/snapshotCache';
+import { appendFacility, type AppendFacilityInput } from '@/domain/facility';
 
 export const useProjectStore = defineStore('project', () => {
     // 只有 project 会进入工程文件；分支和日期是当前编辑会话上下文。
@@ -257,6 +258,20 @@ export const useProjectStore = defineStore('project', () => {
         return commit.event;
     }
 
+    function commitFacility(
+        input: Omit<AppendFacilityInput, 'project' | 'branchId' | 'at'>,
+    ): import('@/domain/model').Facility {
+        if (currentEventId.value) throw new Error('请先回到该年份末再放置设施');
+        const commit = appendFacility({
+            ...input,
+            project: project.value,
+            branchId: activeBranchId.value,
+            at: currentDate.value,
+        });
+        project.value = commit.project;
+        return commit.facility;
+    }
+
     return {
         project,
         activeBranchId,
@@ -285,5 +300,6 @@ export const useProjectStore = defineStore('project', () => {
         setCountryArchiveStatus,
         commitTerritoryOverlay,
         commitEventRevision,
+        commitFacility,
     };
 });

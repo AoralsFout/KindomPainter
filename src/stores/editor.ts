@@ -21,12 +21,21 @@ export const useEditorStore = defineStore('editor', () => {
     const leftPanelCollapsed = ref(false);
     const rightPanelCollapsed = ref(false);
 
-    const facility = reactive<FacilityBrushOptions>({ color: '#e89b3c', size: 1, shape: 'circle' });
+    const facility = reactive<FacilityBrushOptions>({ name: '', kind: 'city', notes: '' });
+    const contentPlacementError = ref('');
+    const contentPlacementStatus = ref('');
     const path = reactive<PathBrushOptions>({ color: '#4a7fe0', width: 3, style: 'solid' });
     const arrow = reactive<ArrowBrushOptions>({ color: '#e0533f', width: 3, headSize: 1.1 });
 
     const selectTool = (tool: ToolId) => {
         activeTool.value = tool;
+        contentPlacementError.value = '';
+        contentPlacementStatus.value = '';
+    };
+
+    const reportContentPlacement = (status: string, error = '') => {
+        contentPlacementStatus.value = status;
+        contentPlacementError.value = error;
     };
 
     const setTerrainMeshQuality = (quality: TerrainMeshQuality) => {
@@ -52,9 +61,12 @@ export const useEditorStore = defineStore('editor', () => {
         leftPanelCollapsed,
         rightPanelCollapsed,
         facility,
+        contentPlacementError,
+        contentPlacementStatus,
         path,
         arrow,
         selectTool,
+        reportContentPlacement,
         setTerrainMeshQuality,
         setTerrainPickDebugEnabled,
         openRightPanelTab,

@@ -24,6 +24,8 @@ import { createTerrainGeometry, createTerrainWorldHeightSampler } from './terrai
 import { TerritoryStrokeLayer } from './territoryStrokeLayer';
 import { clientToNdc, pickTerrainPoint, type TerrainPickResult } from './terrainPicker';
 import { CountryLabelLayer, type CountryLabelLayerInput } from './countryLabelLayer';
+import { FacilityLayer } from './facilityLayer';
+import type { Facility } from '@/domain/model';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -54,6 +56,7 @@ export class MapScene {
     private readonly territoryPreviewLayer: TerritoryPreviewLayer;
     private readonly territoryStrokeLayer: TerritoryStrokeLayer;
     private readonly countryLabelLayer: CountryLabelLayer;
+    private readonly facilityLayer: FacilityLayer;
     private readonly waterGeometry: THREE.PlaneGeometry;
     private readonly waterMaterial: THREE.MeshStandardMaterial;
     private readonly skyTexture: THREE.CanvasTexture;
@@ -106,6 +109,8 @@ export class MapScene {
         this.scene.add(this.territoryStrokeLayer.line);
         this.countryLabelLayer = new CountryLabelLayer(this.terrainWorldHeight);
         this.scene.add(this.countryLabelLayer.group);
+        this.facilityLayer = new FacilityLayer(this.terrainWorldHeight);
+        this.scene.add(this.facilityLayer.group);
 
         if (terrainPickDebugAvailable) {
             this.terrainPickMarkerGeometry = new THREE.SphereGeometry(0.035, 12, 8);
@@ -159,6 +164,7 @@ export class MapScene {
         this.territoryOwnershipLayer.reproject(this.terrainWorldHeight);
         this.territoryStrokeLayer.reproject(this.terrainWorldHeight);
         this.countryLabelLayer.reproject(this.terrainWorldHeight);
+        this.facilityLayer.reproject(this.terrainWorldHeight);
         this.clearTerrainPickDebug();
         previousGeometry.dispose();
     }
@@ -183,6 +189,11 @@ export class MapScene {
     setPanEnabled(enabled: boolean): void {
         if (this.disposed) return;
         this.inputController.setPanEnabled(enabled);
+    }
+
+    setFacilities(facilities: readonly Facility[], selectedId: string | null): void {
+        if (this.disposed) return;
+        this.facilityLayer.show(facilities, selectedId);
     }
 
     setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void {
@@ -235,6 +246,7 @@ export class MapScene {
         this.territoryPreviewLayer.dispose();
         this.territoryStrokeLayer.dispose();
         this.countryLabelLayer.dispose();
+        this.facilityLayer.dispose();
         this.terrain.geometry.dispose();
         this.terrainMaterial.dispose();
         this.terrainPickMarkerGeometry?.dispose();

@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import {
-    TOOL_LIST,
-    type FacilityShape,
-    type PathLineStyle,
-    type RightPanelTab,
-} from '@/types/editor';
+import { TOOL_LIST, type PathLineStyle, type RightPanelTab } from '@/types/editor';
 import { useEditorStore } from '@/stores/editor';
 import { useCountryCreationStore } from '@/stores/countryCreation';
 import { useTerrainSettingsStore } from '@/stores/terrainSettings';
@@ -19,16 +14,28 @@ import {
     summarizeCountryTerritories,
 } from '@/territory/countrySummary';
 import { useCountryNamesAtCursor } from '@/composables/useCountryNamesAtCursor';
+import { useContentSelectionStore } from '@/stores/contentSelection';
+import { replayWorldContent } from '@/domain/contentReplay';
+import { FACILITY_KIND_LABELS } from '@/domain/facility';
+import type { FacilityKind } from '@/domain/model';
 
 const editorStore = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
 const terrainSettings = useTerrainSettingsStore();
 const projectStore = useProjectStore();
 const countrySelectionStore = useCountrySelectionStore();
+const contentSelectionStore = useContentSelectionStore();
 const territoryDerivedStore = useTerritoryDerivedStore();
-const { activeTool, rightPanelTab, terrainMeshQuality } = storeToRefs(editorStore);
+const {
+    activeTool,
+    rightPanelTab,
+    terrainMeshQuality,
+    contentPlacementError,
+    contentPlacementStatus,
+} = storeToRefs(editorStore);
 const { phase: countryCreationPhase, pendingCountry } = storeToRefs(countryCreationStore);
 const { selectedCountry } = storeToRefs(countrySelectionStore);
+const { selectedFacilityId } = storeToRefs(contentSelectionStore);
 const { project, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
 const { data: territoryDerivedData, status: territoryDerivedStatus } = storeToRefs(
     territoryDerivedStore,
@@ -52,6 +59,19 @@ const TERRAIN_PICK_DEBUG_AVAILABLE = import.meta.env.DEV;
 
 const countryInspectorVisible = computed(() => (
     selectedCountry.value !== null
+    && activeTool.value === 'cursor'
+    && countryCreationPhase.value === 'idle'
+));
+const visibleContent = computed(() => replayWorldContent(
+    visibleEvents.value,
+    currentDate.value,
+    currentEventId.value,
+));
+const selectedFacility = computed(() => visibleContent.value.facilities.find(
+    (facility) => facility.id === selectedFacilityId.value,
+) ?? null);
+const facilityInspectorVisible = computed(() => (
+    selectedFacility.value !== null
     && activeTool.value === 'cursor'
     && countryCreationPhase.value === 'idle'
 ));
@@ -99,11 +119,7 @@ const TABS: { id: RightPanelTab; label: string }[] = [
     { id: 'terrain', label: '地形' },
     { id: 'display', label: '显示' },
 ];
-const SHAPES: { value: FacilityShape; label: string }[] = [
-    { value: 'circle', label: '圆形' },
-    { value: 'square', label: '方形' },
-    { value: 'triangle', label: '三角' },
-];
+const FACILITY_KINDS = Object.entries(FACILITY_KIND_LABELS) as [FacilityKind, string][];
 const LINE_STYLES: { value: PathLineStyle; label: string }[] = [
     { value: 'solid', label: '实线' },
     { value: 'dashed', label: '虚线' },
@@ -299,17 +315,44 @@ function retainHistoryAndApply(): void {
 
         <template v-if="rightPanelTab === 'inspector'">
             <header class="panel-header">
-                <h2>{{ countryInspectorVisible ? '国家检查器' : '工具设置' }}</h2>
+                <h2>{{ facilityInspectorVisible ? '设施检查器' : countryInspectorVisible ? '国家检查器' : '工具设置' }}</h2>
                 <span
                     v-if="countryInspectorVisible"
                     class="country-inspector-color"
                     :style="{ backgroundColor: selectedCountry?.color }"
                     aria-hidden="true"
                 ></span>
+                <span v-else-if="facilityInspectorVisible" class="tool-name">
+                    {{ selectedFacility ? FACILITY_KIND_LABELS[selectedFacility.kind] : '' }}
+                </span>
                 <span v-else class="tool-name">{{ activeToolDef.label }}</span>
             </header>
 
-            <section v-if="countryInspectorVisible && selectedCountry" class="country-inspector">
+            <section v-if="facilityInspectorVisible && selectedFacility" class="facility-inspector">
+                <div class="facility-identity">
+                    <span class="facility-marker" aria-hidden="true">◆</span>
+                    <div>
+                        <strong>{{ selectedFacility.name }}</strong>
+                        <small>{{ FACILITY_KIND_LABELS[selectedFacility.kind] }} · {{ currentDate.year }} 年可见</small>
+                    </div>
+                </div>
+                <div class="country-meta-grid">
+                    <div class="country-meta-card">
+                        <span>横向坐标</span>
+                        <strong>{{ selectedFacility.position.u.toFixed(3) }}</strong>
+                    </div>
+                    <div class="country-meta-card">
+                        <span>纵向坐标</span>
+                        <strong>{{ selectedFacility.position.v.toFixed(3) }}</strong>
+                    </div>
+                </div>
+                <section class="facility-notes">
+                    <span>备注</span>
+                    <p>{{ selectedFacility.notes || '暂无备注' }}</p>
+                </section>
+            </section>
+
+            <section v-else-if="countryInspectorVisible && selectedCountry" class="country-inspector">
                 <div class="country-identity">
                     <span
                         class="country-color-swatch"
@@ -419,7 +462,7 @@ function retainHistoryAndApply(): void {
 
             <div v-else-if="activeTool === 'cursor'" class="empty-tip">
                 <p class="tip-main">{{ activeToolDef.hint }}</p>
-                <p class="tip-sub">从左侧国家列表选择国家可查看资料</p>
+                <p class="tip-sub">点击地图上的设施或国家可查看资料</p>
             </div>
 
             <template v-else>
@@ -452,25 +495,44 @@ function retainHistoryAndApply(): void {
                 </section>
 
                 <section v-else-if="activeTool === 'facility'" class="prop-group">
-                    <label class="prop-row">
-                        <span class="prop-label">标记颜色</span>
-                        <input v-model="editorStore.facility.color" type="color" class="color-input" />
+                    <label class="stacked-field">
+                        <span>设施名称</span>
+                        <input
+                            v-model="editorStore.facility.name"
+                            type="text"
+                            maxlength="80"
+                            autocomplete="off"
+                            aria-label="设施名称"
+                        />
                     </label>
-                    <label class="prop-row">
-                        <span class="prop-label">标记尺寸</span>
-                        <input v-model.number="editorStore.facility.size" type="range" min="0.5" max="3" step="0.1" />
-                        <span class="prop-value">{{ editorStore.facility.size.toFixed(1) }}</span>
+                    <label class="stacked-field">
+                        <span>设施类型</span>
+                        <select v-model="editorStore.facility.kind" aria-label="设施类型">
+                            <option v-for="[kind, label] in FACILITY_KINDS" :key="kind" :value="kind">
+                                {{ label }}
+                            </option>
+                        </select>
                     </label>
-                    <div class="prop-row">
-                        <span class="prop-label">标记形状</span>
-                        <div class="segmented">
-                            <button v-for="shape in SHAPES" :key="shape.value" type="button" class="seg-btn"
-                                :class="{ active: editorStore.facility.shape === shape.value }"
-                                @click="editorStore.facility.shape = shape.value">
-                                {{ shape.label }}
-                            </button>
-                        </div>
+                    <label class="stacked-field">
+                        <span>备注</span>
+                        <textarea
+                            v-model="editorStore.facility.notes"
+                            rows="4"
+                            maxlength="400"
+                            aria-label="设施备注"
+                            placeholder="记录城市职能、遗迹传闻或防御价值"
+                        ></textarea>
+                    </label>
+                    <div class="rule-card">
+                        <strong>地表放置</strong>
+                        <p>填写名称后，在地图地表左键单击放置；设施会写入当前世界线与年份。</p>
                     </div>
+                    <p v-if="contentPlacementError" class="message error" role="alert">
+                        {{ contentPlacementError }}
+                    </p>
+                    <p v-if="contentPlacementStatus" class="message success" role="status">
+                        {{ contentPlacementStatus }}
+                    </p>
                 </section>
 
                 <section v-else-if="activeTool === 'path'" class="prop-group">
@@ -665,6 +727,61 @@ function retainHistoryAndApply(): void {
     display: flex;
     flex-direction: column;
     gap: 0.75vw;
+}
+
+.facility-inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75vw;
+}
+
+.facility-identity {
+    display: flex;
+    gap: 0.65vw;
+    align-items: center;
+}
+
+.facility-identity>div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.12vw;
+}
+
+.facility-identity strong {
+    color: #1f2937;
+    font-size: 0.9vw;
+}
+
+.facility-identity small {
+    color: #6b7280;
+    font-size: 0.64vw;
+}
+
+.facility-marker {
+    color: #c94739;
+    font-size: 1.35vw;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 22%);
+}
+
+.facility-notes {
+    border: 1px solid rgb(0 0 0 / 8%);
+    border-radius: 0.5vw;
+    padding: 0.6vw;
+    background: rgb(255 255 255 / 72%);
+}
+
+.facility-notes span {
+    color: #7b8492;
+    font-size: 0.62vw;
+}
+
+.facility-notes p {
+    margin: 0.3vw 0 0;
+    color: #374151;
+    font-size: 0.68vw;
+    line-height: 1.5;
+    white-space: pre-wrap;
 }
 
 .country-identity {
@@ -889,7 +1006,9 @@ function retainHistoryAndApply(): void {
     color: #4b5563;
 }
 
-.stacked-field input {
+.stacked-field input,
+.stacked-field select,
+.stacked-field textarea {
     width: 100%;
     box-sizing: border-box;
     border: 1px solid #cbd5e1;
@@ -898,6 +1017,12 @@ function retainHistoryAndApply(): void {
     color: #1f2937;
     background: #ffffff;
     font-size: 0.72vw;
+}
+
+.stacked-field textarea {
+    resize: vertical;
+    font: inherit;
+    line-height: 1.5;
 }
 
 .button-row,
