@@ -60,4 +60,17 @@ describe('editor store', () => {
         store.toggleRightPanel();
         expect(store.rightPanelCollapsed).toBe(true);
     });
+
+    it('controls map layers and legend as session-only display state', () => {
+        const store = useEditorStore();
+        expect(Object.values(store.mapLayerVisibility).every(Boolean)).toBe(true);
+        expect(store.mapLegendVisible).toBe(true);
+
+        store.setMapLayerVisible('paths', false);
+        store.setMapLegendVisible(false);
+
+        expect(store.mapLayerVisibility.paths).toBe(false);
+        expect(store.mapLayerVisibility.facilities).toBe(true);
+        expect(store.mapLegendVisible).toBe(false);
+    });
 });

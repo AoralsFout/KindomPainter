@@ -32,6 +32,10 @@ import { AnnotationLayer } from './annotationLayer';
 import type { WorldAnnotation } from '@/domain/model';
 import { validateMapExportOptions, type MapExportOptions } from './mapExport';
 import { raycastRenderedContent, type RenderedContentPick } from './contentRaycast';
+import {
+    copyMapLayerVisibility,
+    type MapLayerVisibility,
+} from './mapDisplay';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -75,6 +79,7 @@ export class MapScene {
     private terrainPickMarker: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> | null = null;
     private terrainWorldHeight: (u: number, v: number) => number;
     private terrainPickDebugEnabled = false;
+    private layerVisibility = copyMapLayerVisibility();
     private disposed = false;
 
     constructor(
@@ -199,6 +204,7 @@ export class MapScene {
             this.territoryOwnershipLayer.clear();
             this.countryLabelLayer.clear();
         }
+        this.applyLayerVisibility();
     }
 
     setPanEnabled(enabled: boolean): void {
@@ -209,16 +215,25 @@ export class MapScene {
     setFacilities(facilities: readonly Facility[], selectedId: string | null): void {
         if (this.disposed) return;
         this.facilityLayer.show(facilities, selectedId);
+        this.applyLayerVisibility();
     }
 
     setWorldPaths(paths: readonly WorldPath[], selectedId: string | null): void {
         if (this.disposed) return;
         this.worldPathLayer.show(paths, selectedId);
+        this.applyLayerVisibility();
     }
 
     setAnnotations(annotations: readonly WorldAnnotation[], selectedId: string | null): void {
         if (this.disposed) return;
         this.annotationLayer.show(annotations, selectedId);
+        this.applyLayerVisibility();
+    }
+
+    setLayerVisibility(visibility: MapLayerVisibility): void {
+        if (this.disposed) return;
+        this.layerVisibility = copyMapLayerVisibility(visibility);
+        this.applyLayerVisibility();
     }
 
     setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void {
@@ -350,4 +365,20 @@ export class MapScene {
     private readonly render = (): void => {
         if (!this.disposed) this.renderer.render(this.scene, this.camera);
     };
+
+    private applyLayerVisibility(): void {
+        const visibility = this.layerVisibility;
+        this.terrain.visible = visibility.terrain;
+        this.water.visible = visibility.terrain;
+        this.territoryOwnershipLayer.landMesh.visible = visibility.territory
+            && this.territoryOwnershipLayer.currentLandTexture !== null;
+        this.territoryOwnershipLayer.waterMesh.visible = visibility.territory
+            && this.territoryOwnershipLayer.currentWaterTexture !== null;
+        this.territoryOwnershipLayer.boundaryLines.visible = visibility.borders
+            && (this.territoryOwnershipLayer.boundaryLines.geometry.attributes.position?.count ?? 0) > 0;
+        this.countryLabelLayer.group.visible = visibility.countryLabels;
+        this.facilityLayer.group.visible = visibility.facilities;
+        this.worldPathLayer.group.visible = visibility.paths;
+        this.annotationLayer.group.visible = visibility.annotations;
+    }
 }

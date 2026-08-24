@@ -81,7 +81,7 @@ function exportPng(): void {
                 <option v-for="resolution in MAP_EXPORT_RESOLUTIONS" :key="resolution.label" :value="`${resolution.width}x${resolution.height}`">{{ resolution.label }}</option>
             </select>
             <select v-model="pngLayers" class="top-select" aria-label="PNG 图层">
-                <option value="all">全部内容</option>
+                <option value="all">当前显示</option>
                 <option value="terrain-only">纯地形</option>
             </select>
             <button type="button" class="top-button" @click="exportPng">导出 PNG</button>

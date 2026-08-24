@@ -43,6 +43,7 @@ export function useMapScene(
         activeTool,
         terrainMeshQuality,
         terrainPickDebugEnabled: requestedTerrainPickDebug,
+        mapLayerVisibility,
     } = storeToRefs(editorStore);
     const { effectiveTerrain, isPreviewing } = storeToRefs(terrainSettingsStore);
     const { project, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
@@ -160,6 +161,9 @@ export function useMapScene(
     watch(annotationInput, ({ annotations, selectedId }) => {
         mapScene?.setAnnotations(annotations, selectedId);
     });
+    watch(mapLayerVisibility, (visibility) => {
+        mapScene?.setLayerVisibility(visibility);
+    }, { deep: true });
 
     watch(activeTool, (tool) => {
         mapScene?.setPanEnabled(tool === 'cursor');
@@ -205,6 +209,7 @@ export function useMapScene(
         mapScene.setFacilities(facilityInput.value.facilities, facilityInput.value.selectedId);
         mapScene.setWorldPaths(pathInput.value.paths, pathInput.value.selectedId);
         mapScene.setAnnotations(annotationInput.value.annotations, annotationInput.value.selectedId);
+        mapScene.setLayerVisibility(mapLayerVisibility.value);
         mapScene.setPanEnabled(activeTool.value === 'cursor');
         if (terrainPickDebugAvailable) {
             canvas.addEventListener('pointermove', handleTerrainPickDebug);

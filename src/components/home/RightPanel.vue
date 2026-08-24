@@ -27,6 +27,7 @@ import { PATH_KIND_LABELS } from '@/domain/path';
 import type { PathKind, TextAnnotationPlacement } from '@/domain/model';
 import { DEFAULT_TEXT_ANNOTATION_SIZE } from '@/domain/annotation';
 import type { RemovableWorldContentKind } from '@/domain/contentRemoval';
+import { MAP_LAYER_OPTIONS } from '@/map/mapDisplay';
 
 const editorStore = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
@@ -41,6 +42,8 @@ const {
     terrainMeshQuality,
     contentPlacementError,
     contentPlacementStatus,
+    mapLayerVisibility,
+    mapLegendVisible,
 } = storeToRefs(editorStore);
 const { phase: countryCreationPhase, pendingCountry } = storeToRefs(countryCreationStore);
 const { selectedCountry } = storeToRefs(countrySelectionStore);
@@ -952,6 +955,26 @@ function retainHistoryAndApply(): void {
                 <h2>显示设置</h2>
             </header>
             <section class="settings-section">
+                <h3>地图图层</h3>
+                <p class="setting-note">隐藏的内容不会被地图点击选中；PNG“当前显示”会沿用这里的状态。</p>
+                <label v-for="layer in MAP_LAYER_OPTIONS" :key="layer.id" class="display-toggle">
+                    <input
+                        type="checkbox"
+                        :checked="mapLayerVisibility[layer.id]"
+                        @change="editorStore.setMapLayerVisible(layer.id, ($event.target as HTMLInputElement).checked)"
+                    />
+                    <span><strong>{{ layer.label }}</strong><small>{{ layer.detail }}</small></span>
+                </label>
+                <label class="display-toggle">
+                    <input
+                        type="checkbox"
+                        :checked="mapLegendVisible"
+                        @change="editorStore.setMapLegendVisible(($event.target as HTMLInputElement).checked)"
+                    />
+                    <span><strong>地图图例</strong><small>在地图右下角解释当前可见内容</small></span>
+                </label>
+            </section>
+            <section class="settings-section">
                 <h3>地形模型精度</h3>
                 <p class="setting-note">只影响本机显示和性能，不改变领土格网或历史。</p>
                 <button v-for="quality in QUALITY_OPTIONS" :key="quality.value" type="button" class="quality-option"
@@ -1557,6 +1580,20 @@ function retainHistoryAndApply(): void {
     background: rgb(255 239 246 / 72%);
     cursor: pointer;
 }
+
+.display-toggle {
+    display: flex;
+    gap: 0.55vw;
+    align-items: flex-start;
+    padding: 0.45vw 0;
+    color: #374151;
+    cursor: pointer;
+}
+
+.display-toggle input { margin-top: 0.12vw; }
+.display-toggle span { display: flex; min-width: 0; flex-direction: column; gap: 0.12vw; }
+.display-toggle strong { font-size: 0.7vw; }
+.display-toggle small { color: #7b8492; font-size: 0.61vw; line-height: 1.4; }
 
 .debug-toggle input {
     margin-top: 0.12vw;

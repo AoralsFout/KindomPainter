@@ -53,13 +53,13 @@ export function raycastRenderedContent(input: {
     raycaster.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), input.camera);
 
     const facilityId = closestTaggedId(
-        raycaster.intersectObject(input.facilityRoot, true),
+        input.facilityRoot.visible ? raycaster.intersectObject(input.facilityRoot, true) : [],
         'facilityId',
     );
     if (facilityId) return { kind: 'facility', id: facilityId };
 
     const annotationId = closestTaggedId(
-        raycaster.intersectObject(input.annotationRoot, true),
+        input.annotationRoot.visible ? raycaster.intersectObject(input.annotationRoot, true) : [],
         'annotationId',
     );
     if (annotationId) return { kind: 'annotation', id: annotationId };
@@ -77,7 +77,7 @@ export function raycastRenderedContent(input: {
         ) * PATH_PICK_RADIUS_PX,
     };
     const pathId = closestTaggedId(
-        raycaster.intersectObject(input.pathRoot, true),
+        input.pathRoot.visible ? raycaster.intersectObject(input.pathRoot, true) : [],
         'pathId',
     );
     return pathId ? { kind: 'path', id: pathId } : null;
