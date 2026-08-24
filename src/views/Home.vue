@@ -9,6 +9,8 @@ import TerritoryOverlayDialog from '@/components/home/TerritoryOverlayDialog.vue
 import TimelineBar from '@/components/home/TimelineBar.vue';
 import MapLegend from '@/components/home/MapLegend.vue';
 import ShortcutHelpDialog from '@/components/home/ShortcutHelpDialog.vue';
+import OnboardingDialog from '@/components/home/OnboardingDialog.vue';
+import EmptyWorldPrompt from '@/components/home/EmptyWorldPrompt.vue';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 import { useTimelineKeyboard } from '@/composables/useTimelineKeyboard';
 import { useToolKeyboard } from '@/composables/useToolKeyboard';
@@ -41,6 +43,7 @@ async function handlePngExport(request: { options: MapExportOptions; complete: (
         <!-- 三维地图画布(最底层) -->
         <MapCanvas ref="mapCanvas" class="home-canvas" />
         <MapLegend />
+        <EmptyWorldPrompt />
 
         <!-- 编辑器覆盖层:上 = 标题栏,中 = 左右面板,下 = 工具栏 -->
         <div class="home-userinterface">
@@ -63,6 +66,7 @@ async function handlePngExport(request: { options: MapExportOptions; complete: (
         <TerritoryOverlayDialog />
         <TimelineBar />
         <ShortcutHelpDialog />
+        <OnboardingDialog />
     </div>
 </template>
 

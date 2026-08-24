@@ -21,6 +21,7 @@ const fileError = ref('');
 const pngResolution = ref('1920x1080');
 const pngLayers = ref<MapExportLayerPreset>('all');
 const pngStatus = ref('');
+const pngError = ref('');
 
 function exportProject(): void {
     try {
@@ -53,11 +54,11 @@ async function importProject(event: Event): Promise<void> {
 
 function exportPng(): void {
     const resolution = MAP_EXPORT_RESOLUTIONS.find((item) => `${item.width}x${item.height}` === pngResolution.value)!;
-    pngStatus.value = '正在导出 PNG';
+    pngError.value = ''; pngStatus.value = '正在导出 PNG';
     emit('exportPng', {
         options: { width: resolution.width, height: resolution.height, layers: pngLayers.value },
         complete(blob, error) {
-            if (!blob || error) { pngStatus.value = error instanceof Error ? error.message : 'PNG 导出失败'; return; }
+            if (!blob || error) { pngStatus.value = ''; pngError.value = error instanceof Error ? error.message : 'PNG 导出失败'; return; }
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement('a');
             anchor.href = url; anchor.download = `${projectStore.project.name}-地图.png`;
@@ -88,14 +89,22 @@ function exportPng(): void {
             </select>
             <button type="button" class="top-button" @click="exportPng">导出 PNG</button>
             <button type="button" class="top-button help-button" title="快捷键帮助（?）" aria-label="打开快捷键帮助" @click="editorStore.setShortcutHelpOpen(true)">?</button>
+            <button type="button" class="top-button" @click="editorStore.setOnboardingOpen(true)">新手引导</button>
             <input ref="importInput" class="file-input" type="file" accept=".json,.kingdom.json,application/json" aria-label="选择项目文件" @change="importProject" />
             <span v-if="fileStatus" class="file-message success" role="status">{{ fileStatus }}</span>
             <span v-if="fileError" class="file-message error" role="alert" :title="fileError">导入失败</span>
+            <span v-if="pngError" class="file-message error" role="alert" :title="pngError">PNG 失败</span>
             <span v-if="pngStatus" class="file-message success" role="status">{{ pngStatus }}</span>
             <span class="save-status" :class="persistence.status" :title="persistence.error" role="status">
                 {{ persistence.label }}
             </span>
             <span v-if="terrainSettings.hasChanges" class="preview-badge">预览中</span>
+        </div>
+        <div v-if="fileError || pngError || persistence.status === 'error'" class="error-recovery" role="alert">
+            <strong>{{ fileError ? '项目导入失败' : pngError ? 'PNG 导出失败' : '自动保存不可用' }}</strong>
+            <span>{{ fileError || pngError || persistence.error }}。当前编辑仍可继续；建议导出项目文件作为备份。</span>
+            <button type="button" @click="exportProject">立即导出备份</button>
+            <button v-if="fileError || pngError" type="button" aria-label="关闭错误提示" @click="fileError = ''; pngError = ''">×</button>
         </div>
     </header>
 </template>
@@ -193,4 +202,7 @@ function exportPng(): void {
 
 .save-status.error { color: #9f2d2d; background: #fde8e8; }
 .save-status.saving, .save-status.loading { color: #8a5313; background: #fff2cc; }
+.error-recovery { position: absolute; top: 3.2rem; right: 1rem; z-index: 80; display: grid; grid-template-columns: auto minmax(12rem, 24rem) auto auto; gap: .55rem; align-items: center; padding: .6rem .7rem; border: 1px solid #e3a6a6; border-radius: .55rem; color: #7f1d1d; background: #fff7f7; box-shadow: 0 .4rem 1rem rgb(15 23 42 / 15%); font-size: .68rem; pointer-events: auto; }
+.error-recovery span { color: #7c4750; line-height: 1.4; }
+.error-recovery button { border: 1px solid #d7a1a1; border-radius: .35rem; padding: .25rem .45rem; color: #8f2f37; background: #fff; cursor: pointer; }
 </style>

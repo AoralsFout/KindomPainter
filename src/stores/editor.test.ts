@@ -78,5 +78,7 @@ describe('editor store', () => {
         expect(store.countryLabelDensity).toBe('low');
         store.setShortcutHelpOpen(true);
         expect(store.shortcutHelpOpen).toBe(true);
+        store.setOnboardingOpen(true);
+        expect(store.onboardingOpen).toBe(true);
     });
 });
