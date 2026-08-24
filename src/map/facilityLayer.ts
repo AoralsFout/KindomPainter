@@ -85,12 +85,11 @@ export class FacilityLayer {
             const surfaceY = Math.max(0, this.sampleHeight(facility.position.u, facility.position.v));
             const item = new THREE.Group();
             item.position.set(world.x, surfaceY + 0.006, world.z);
-            item.userData.facilityId = facility.id;
             const layout = facilityVisualLayout(facility.name.length, appearance.size);
 
             const leader = createVerticalLeaderLine(
                 0,
-                layout.labelOffsetY - layout.labelHeight / 2,
+                layout.iconOffsetY,
                 appearance.color,
                 selected,
             );
@@ -99,7 +98,9 @@ export class FacilityLayer {
             this.group.add(leader);
 
             const icon = createHorizontalFacilityIcon(iconTexture(facility, selected), layout.iconScale);
+            icon.position.y = layout.iconOffsetY;
             icon.renderOrder = 9;
+            icon.userData.facilityId = facility.id;
             item.add(icon);
 
             const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(facility.name, selected), transparent: true, depthWrite: false, depthTest: true }));

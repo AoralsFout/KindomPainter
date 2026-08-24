@@ -39,8 +39,6 @@ import { useProjectStore } from '@/stores/project';
 import { useCountrySelectionStore } from '@/stores/countrySelection';
 import { territoryOwnerAtPoint } from '@/territory/territoryHitTest';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
-import { replayWorldContent } from '@/domain/contentReplay';
-import { facilityAtPoint } from '@/territory/contentHitTest';
 import { useContentSelectionStore } from '@/stores/contentSelection';
 import { isTextEditingTarget } from '@/domain/timelineKeyboard';
 
@@ -203,19 +201,13 @@ function handlePointerUp(event: PointerEvent): void {
     const pick = pickTerrain(event.clientX, event.clientY);
     const branch = projectStore.activeBranch;
     if (!pick || !branch) return;
-    const content = replayWorldContent(
-        projectStore.visibleEvents,
-        projectStore.currentDate,
-        projectStore.currentEventId,
-    );
-    const facility = facilityAtPoint(content.facilities, pick);
-    if (facility) {
+    const renderedContent = pickRenderedContent(event.clientX, event.clientY, pick);
+    if (renderedContent?.kind === 'facility') {
         countrySelectionStore.clearSelection();
-        contentSelectionStore.selectFacility(facility.id);
+        contentSelectionStore.selectFacility(renderedContent.id);
         store.openRightPanelTab('inspector');
         return;
     }
-    const renderedContent = pickRenderedContent(event.clientX, event.clientY, pick);
     if (renderedContent?.kind === 'annotation') {
         countrySelectionStore.clearSelection();
         contentSelectionStore.selectAnnotation(renderedContent.id);

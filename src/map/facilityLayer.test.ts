@@ -9,6 +9,7 @@ describe('facilityVisualLayout', () => {
         const compact = facilityVisualLayout(6, 0.35);
 
         expect(compact.iconScale).toBeCloseTo(normal.iconScale * 0.35);
+        expect(compact.iconOffsetY).toBeCloseTo(normal.iconOffsetY * 0.35);
         expect(compact.labelWidth).toBeCloseTo(normal.labelWidth * 0.35);
         expect(compact.labelHeight).toBeCloseTo(normal.labelHeight * 0.35);
         expect(compact.labelOffsetY).toBeCloseTo(normal.labelOffsetY * 0.35);
@@ -16,6 +17,13 @@ describe('facilityVisualLayout', () => {
 
     it('keeps long-name width bounded before applying the facility multiplier', () => {
         expect(facilityVisualLayout(100, 2).labelWidth).toBeCloseTo(4.8);
+    });
+
+    it('places the horizontal icon above the ground and the name above the icon', () => {
+        const layout = facilityVisualLayout(6, 0.1);
+
+        expect(layout.iconOffsetY).toBeGreaterThan(0);
+        expect(layout.labelOffsetY - layout.labelHeight / 2).toBeGreaterThan(layout.iconOffsetY);
     });
 
     it('builds the icon as a horizontal ground plane', () => {

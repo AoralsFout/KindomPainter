@@ -6,6 +6,7 @@ import type { TerrainPickResult } from './terrainPicker';
 const PATH_PICK_RADIUS_PX = 2;
 
 export type RenderedContentPick =
+    | { readonly kind: 'facility'; readonly id: string }
     | { readonly kind: 'annotation'; readonly id: string }
     | { readonly kind: 'path'; readonly id: string };
 
@@ -23,7 +24,7 @@ export function perspectiveWorldUnitsPerPixel(
 
 function closestTaggedId(
     intersections: readonly THREE.Intersection[],
-    key: 'annotationId' | 'pathId',
+    key: 'facilityId' | 'annotationId' | 'pathId',
 ): string | null {
     for (const intersection of intersections) {
         let object: THREE.Object3D | null = intersection.object;
@@ -42,6 +43,7 @@ export function raycastRenderedContent(input: {
     readonly clientX: number;
     readonly clientY: number;
     readonly terrainPick: TerrainPickResult;
+    readonly facilityRoot: THREE.Object3D;
     readonly annotationRoot: THREE.Object3D;
     readonly pathRoot: THREE.Object3D;
 }): RenderedContentPick | null {
@@ -49,6 +51,12 @@ export function raycastRenderedContent(input: {
     input.camera.updateMatrixWorld();
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), input.camera);
+
+    const facilityId = closestTaggedId(
+        raycaster.intersectObject(input.facilityRoot, true),
+        'facilityId',
+    );
+    if (facilityId) return { kind: 'facility', id: facilityId };
 
     const annotationId = closestTaggedId(
         raycaster.intersectObject(input.annotationRoot, true),

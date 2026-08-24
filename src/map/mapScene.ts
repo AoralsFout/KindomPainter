@@ -250,6 +250,7 @@ export class MapScene {
             clientX,
             clientY,
             terrainPick,
+            facilityRoot: this.facilityLayer.group,
             annotationRoot: this.annotationLayer.group,
             pathRoot: this.worldPathLayer.group,
         });
