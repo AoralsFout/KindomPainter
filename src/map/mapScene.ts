@@ -31,6 +31,7 @@ import { WorldPathLayer } from './worldPathLayer';
 import { AnnotationLayer } from './annotationLayer';
 import type { WorldAnnotation } from '@/domain/model';
 import { validateMapExportOptions, type MapExportOptions } from './mapExport';
+import { raycastRenderedContent, type RenderedContentPick } from './contentRaycast';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -235,6 +236,23 @@ export class MapScene {
         const ndc = clientToNdc(clientX, clientY, this.container.getBoundingClientRect());
         this.camera.updateMatrixWorld();
         return pickTerrainPoint(this.camera, this.terrainWorldHeight, ndc.x, ndc.y);
+    }
+
+    pickRenderedContent(
+        clientX: number,
+        clientY: number,
+        terrainPick: TerrainPickResult,
+    ): RenderedContentPick | null {
+        if (this.disposed) return null;
+        return raycastRenderedContent({
+            camera: this.camera,
+            viewport: this.container.getBoundingClientRect(),
+            clientX,
+            clientY,
+            terrainPick,
+            annotationRoot: this.annotationLayer.group,
+            pathRoot: this.worldPathLayer.group,
+        });
     }
 
     setTerrainPickDebugEnabled(enabled: boolean): void {

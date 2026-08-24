@@ -40,7 +40,7 @@ import { useCountrySelectionStore } from '@/stores/countrySelection';
 import { territoryOwnerAtPoint } from '@/territory/territoryHitTest';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import { replayWorldContent } from '@/domain/contentReplay';
-import { annotationAtPoint, facilityAtPoint, pathAtPoint } from '@/territory/contentHitTest';
+import { facilityAtPoint } from '@/territory/contentHitTest';
 import { useContentSelectionStore } from '@/stores/contentSelection';
 import { isTextEditingTarget } from '@/domain/timelineKeyboard';
 
@@ -59,6 +59,7 @@ const {
     terrainPickDebugEnabled,
     terrainPickDebug,
     pickTerrain,
+    pickRenderedContent,
     setTerritoryStroke,
     exportPng,
 } = useMapScene(containerRef, canvasRef);
@@ -213,17 +214,16 @@ function handlePointerUp(event: PointerEvent): void {
         store.openRightPanelTab('inspector');
         return;
     }
-    const annotation = annotationAtPoint(content.annotations, pick);
-    if (annotation) {
+    const renderedContent = pickRenderedContent(event.clientX, event.clientY, pick);
+    if (renderedContent?.kind === 'annotation') {
         countrySelectionStore.clearSelection();
-        contentSelectionStore.selectAnnotation(annotation.id);
+        contentSelectionStore.selectAnnotation(renderedContent.id);
         store.openRightPanelTab('inspector');
         return;
     }
-    const path = pathAtPoint(content.paths, pick);
-    if (path) {
+    if (renderedContent?.kind === 'path') {
         countrySelectionStore.clearSelection();
-        contentSelectionStore.selectPath(path.id);
+        contentSelectionStore.selectPath(renderedContent.id);
         store.openRightPanelTab('inspector');
         return;
     }

@@ -17,12 +17,14 @@ import { replayCountryNames } from '@/domain/countryNameHistory';
 import { replayWorldContent } from '@/domain/contentReplay';
 import { useContentSelectionStore } from '@/stores/contentSelection';
 import type { MapExportOptions } from '@/map/mapExport';
+import type { RenderedContentPick } from '@/map/contentRaycast';
 
 export interface MapSceneBindings {
     terrainPickDebugAvailable: boolean;
     terrainPickDebugEnabled: Readonly<Ref<boolean>>;
     terrainPickDebug: Readonly<Ref<TerrainPickResult | null>>;
     pickTerrain(clientX: number, clientY: number): TerrainPickResult | null;
+    pickRenderedContent(clientX: number, clientY: number, terrainPick: TerrainPickResult): RenderedContentPick | null;
     setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void;
     exportPng(options: MapExportOptions): Promise<Blob>;
 }
@@ -166,6 +168,13 @@ export function useMapScene(
     const pickTerrain = (clientX: number, clientY: number): TerrainPickResult | null => (
         mapScene?.pickTerrain(clientX, clientY) ?? null
     );
+    const pickRenderedContent = (
+        clientX: number,
+        clientY: number,
+        terrainPick: TerrainPickResult,
+    ): RenderedContentPick | null => (
+        mapScene?.pickRenderedContent(clientX, clientY, terrainPick) ?? null
+    );
     const setTerritoryStroke = (points: readonly NormalizedPoint[], color: string): void => {
         mapScene?.setTerritoryStroke(points, color);
     };
@@ -219,6 +228,7 @@ export function useMapScene(
         terrainPickDebugEnabled: readonly(terrainPickDebugEnabled),
         terrainPickDebug: readonly(terrainPickDebug),
         pickTerrain,
+        pickRenderedContent,
         setTerritoryStroke,
         exportPng,
     };
