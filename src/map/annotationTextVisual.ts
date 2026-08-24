@@ -4,15 +4,40 @@ import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 
 const TEXT_BASE_WORLD_HEIGHT = 0.4;
 const TEXT_SURFACE_OFFSET = 0.012;
+const FLOATING_TEXT_SURFACE_OFFSET = 0.055;
+const FLOATING_TEXT_BASE_OFFSET = 0.12;
+const FLOATING_TEXT_LEADER_GAP = 0.12;
 
 export interface AnnotationTextLayout {
     readonly worldWidth: number;
     readonly worldHeight: number;
 }
 
+export interface FloatingAnnotationVerticalLayout {
+    readonly labelCenterY: number;
+    readonly leaderStartY: number;
+    readonly leaderEndY: number;
+}
+
 export function annotationTextLayout(aspect: number, size: number): AnnotationTextLayout {
     const worldHeight = TEXT_BASE_WORLD_HEIGHT * size;
     return { worldWidth: worldHeight * aspect, worldHeight };
+}
+
+export function floatingAnnotationVerticalLayout(
+    surfaceY: number,
+    layout: AnnotationTextLayout,
+    size: number,
+): FloatingAnnotationVerticalLayout {
+    const leaderStartY = surfaceY + TEXT_SURFACE_OFFSET;
+    const originalCenterY = surfaceY + FLOATING_TEXT_SURFACE_OFFSET + FLOATING_TEXT_BASE_OFFSET * size;
+    const clearCenterY = leaderStartY + layout.worldHeight / 2 + FLOATING_TEXT_LEADER_GAP * size;
+    const labelCenterY = Math.max(originalCenterY, clearCenterY);
+    return {
+        labelCenterY,
+        leaderStartY,
+        leaderEndY: labelCenterY - layout.worldHeight / 2,
+    };
 }
 
 export function createGroundTextGeometry(

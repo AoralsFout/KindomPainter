@@ -3,6 +3,7 @@ import type { Facility } from '@/domain/model';
 import { facilityPreset, resolveFacilityAppearance } from '@/domain/facilityAppearance';
 import { uvToWorldPoint } from './mapCoordinates';
 import { facilityVisualLayout } from './facilityVisual';
+import { createVerticalLeaderLine } from './verticalLeader';
 
 type HeightSampler = (u: number, v: number) => number;
 
@@ -60,7 +61,7 @@ export class FacilityLayer {
     clear(): void {
         this.group.traverse((object) => {
             if (object === this.group) return;
-            const renderable = object as THREE.Mesh | THREE.Sprite;
+            const renderable = object as THREE.Mesh | THREE.Line | THREE.Sprite;
             if ('geometry' in renderable) renderable.geometry.dispose();
             const material = renderable.material;
             if (!material) return;
@@ -86,6 +87,16 @@ export class FacilityLayer {
             item.position.set(world.x, surfaceY + 0.006, world.z);
             item.userData.facilityId = facility.id;
             const layout = facilityVisualLayout(facility.name.length, appearance.size);
+
+            const leader = createVerticalLeaderLine(
+                0,
+                layout.labelOffsetY - layout.labelHeight / 2,
+                appearance.color,
+                selected,
+            );
+            leader.position.copy(item.position);
+            leader.renderOrder = 9;
+            this.group.add(leader);
 
             const icon = createHorizontalFacilityIcon(iconTexture(facility, selected), layout.iconScale);
             icon.renderOrder = 9;

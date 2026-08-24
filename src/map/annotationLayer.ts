@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import type { WorldAnnotation } from '@/domain/model';
 import { uvToWorldPoint } from './mapCoordinates';
 import { createGroundArrowGeometry } from './groundArrowGeometry';
-import { annotationTextLayout, createGroundTextGeometry } from './annotationTextVisual';
+import {
+    annotationTextLayout,
+    createGroundTextGeometry,
+    floatingAnnotationVerticalLayout,
+} from './annotationTextVisual';
+import { createVerticalLeaderLine } from './verticalLeader';
 
 export class AnnotationLayer {
     readonly group = new THREE.Group();
@@ -40,11 +45,6 @@ export class AnnotationLayer {
     }
 
     dispose(): void { if (!this.disposed) { this.clear(); this.disposed = true; } }
-
-    private surface(point: { u: number; v: number }): THREE.Vector3 {
-        const world = uvToWorldPoint(point);
-        return new THREE.Vector3(world.x, Math.max(0, this.sampleHeight(point.u, point.v)) + 0.055, world.z);
-    }
 
     private rebuild(): void {
         this.clear();
@@ -84,8 +84,20 @@ export class AnnotationLayer {
             return;
         }
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: true }));
-        sprite.position.copy(this.surface(annotation.position)); sprite.position.y += 0.12 * size;
+        const surfaceY = Math.max(0, this.sampleHeight(annotation.position.u, annotation.position.v));
+        const vertical = floatingAnnotationVerticalLayout(surfaceY, layout, size);
+        const world = uvToWorldPoint(annotation.position);
+        sprite.position.set(world.x, vertical.labelCenterY, world.z);
         sprite.scale.set(layout.worldWidth, layout.worldHeight, 1); sprite.renderOrder = 9; sprite.userData.annotationId = annotation.id;
+        const leader = createVerticalLeaderLine(
+            vertical.leaderStartY,
+            vertical.leaderEndY,
+            '#ffe7a3',
+            selected,
+        );
+        leader.position.set(world.x, 0, world.z);
+        leader.renderOrder = 8;
+        this.group.add(leader);
         this.group.add(sprite);
     }
 

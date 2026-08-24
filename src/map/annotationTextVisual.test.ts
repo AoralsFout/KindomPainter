@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { annotationTextLayout, createGroundTextGeometry } from './annotationTextVisual';
+import {
+    annotationTextLayout,
+    createGroundTextGeometry,
+    floatingAnnotationVerticalLayout,
+} from './annotationTextVisual';
 import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 
 describe('annotation text visual', () => {
@@ -27,5 +31,14 @@ describe('annotation text visual', () => {
             expect(positions.getY(index)).toBeCloseTo(u * 0.2 + v * 0.1 + 0.012, 5);
         }
         geometry.dispose();
+    });
+
+    it('keeps floating text above its ground leader at every size', () => {
+        const small = floatingAnnotationVerticalLayout(0.4, annotationTextLayout(2, 0.1), 0.1);
+        const large = floatingAnnotationVerticalLayout(0.4, annotationTextLayout(2, 2), 2);
+
+        expect(small.labelCenterY).toBeCloseTo(0.4 + 0.055 + 0.012);
+        expect(small.leaderEndY).toBeGreaterThan(small.leaderStartY);
+        expect(large.leaderEndY - large.leaderStartY).toBeCloseTo(0.24);
     });
 });
