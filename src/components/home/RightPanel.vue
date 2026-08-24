@@ -28,6 +28,7 @@ import type { PathKind, TextAnnotationPlacement } from '@/domain/model';
 import { DEFAULT_TEXT_ANNOTATION_SIZE } from '@/domain/annotation';
 import type { RemovableWorldContentKind } from '@/domain/contentRemoval';
 import { MAP_LAYER_OPTIONS } from '@/map/mapDisplay';
+import type { CountryLabelDensity } from '@/territory/countryLabelPlacement';
 
 const editorStore = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
@@ -44,6 +45,7 @@ const {
     contentPlacementStatus,
     mapLayerVisibility,
     mapLegendVisible,
+    countryLabelDensity,
 } = storeToRefs(editorStore);
 const { phase: countryCreationPhase, pendingCountry } = storeToRefs(countryCreationStore);
 const { selectedCountry } = storeToRefs(countrySelectionStore);
@@ -68,6 +70,11 @@ const selectedCountryName = computed(() => {
     return country ? countryNames.value.get(country.id) ?? country.name : '';
 });
 const TERRAIN_PICK_DEBUG_AVAILABLE = import.meta.env.DEV;
+const LABEL_DENSITY_OPTIONS: readonly Readonly<{ value: CountryLabelDensity; label: string; detail: string }>[] = Object.freeze([
+    { value: 'low', label: '少', detail: '只保留主要国家' },
+    { value: 'standard', label: '标准', detail: '面积优先并避免拥挤' },
+    { value: 'high', label: '多', detail: '尽量显示小型国家' },
+]);
 
 const countryInspectorVisible = computed(() => (
     selectedCountry.value !== null
@@ -973,6 +980,21 @@ function retainHistoryAndApply(): void {
                     />
                     <span><strong>地图图例</strong><small>在地图右下角解释当前可见内容</small></span>
                 </label>
+                <div class="stacked-field">
+                    <span>国家标签密度</span>
+                    <div class="segmented" aria-label="国家标签密度">
+                        <button
+                            v-for="option in LABEL_DENSITY_OPTIONS"
+                            :key="option.value"
+                            type="button"
+                            class="seg-btn"
+                            :class="{ active: countryLabelDensity === option.value }"
+                            :title="option.detail"
+                            @click="editorStore.setCountryLabelDensity(option.value)"
+                        >{{ option.label }}</button>
+                    </div>
+                    <small>{{ LABEL_DENSITY_OPTIONS.find((option) => option.value === countryLabelDensity)?.detail }}</small>
+                </div>
             </section>
             <section class="settings-section">
                 <h3>地形模型精度</h3>

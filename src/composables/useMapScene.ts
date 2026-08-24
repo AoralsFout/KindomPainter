@@ -44,6 +44,7 @@ export function useMapScene(
         terrainMeshQuality,
         terrainPickDebugEnabled: requestedTerrainPickDebug,
         mapLayerVisibility,
+        countryLabelDensity,
     } = storeToRefs(editorStore);
     const { effectiveTerrain, isPreviewing } = storeToRefs(terrainSettingsStore);
     const { project, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
@@ -164,6 +165,9 @@ export function useMapScene(
     watch(mapLayerVisibility, (visibility) => {
         mapScene?.setLayerVisibility(visibility);
     }, { deep: true });
+    watch(countryLabelDensity, (density) => {
+        mapScene?.setCountryLabelDensity(density);
+    });
 
     watch(activeTool, (tool) => {
         mapScene?.setPanEnabled(tool === 'cursor');
@@ -210,6 +214,7 @@ export function useMapScene(
         mapScene.setWorldPaths(pathInput.value.paths, pathInput.value.selectedId);
         mapScene.setAnnotations(annotationInput.value.annotations, annotationInput.value.selectedId);
         mapScene.setLayerVisibility(mapLayerVisibility.value);
+        mapScene.setCountryLabelDensity(countryLabelDensity.value);
         mapScene.setPanEnabled(activeTool.value === 'cursor');
         if (terrainPickDebugAvailable) {
             canvas.addEventListener('pointermove', handleTerrainPickDebug);

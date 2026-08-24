@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import type { Country } from '@/domain/model';
 import type { TerritoryOwnershipGrid } from '@/territory/ownershipGrid';
-import { calculateCountryLabelPlacements } from '@/territory/countryLabelPlacement';
+import {
+    calculateCountryLabelPlacements,
+    filterCountryLabelPlacements,
+    type CountryLabelDensity,
+} from '@/territory/countryLabelPlacement';
 import { uvToWorldPoint } from './mapCoordinates';
 import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 
@@ -18,6 +22,7 @@ export class CountryLabelLayer {
     readonly group = new THREE.Group();
     private input: CountryLabelLayerInput | null = null;
     private sampleHeight: HeightSampler;
+    private density: CountryLabelDensity = 'standard';
     private disposed = false;
 
     constructor(sampleHeight: HeightSampler) {
@@ -47,6 +52,12 @@ export class CountryLabelLayer {
         if (this.input) this.rebuild();
     }
 
+    setDensity(density: CountryLabelDensity): void {
+        if (this.disposed || this.density === density) return;
+        this.density = density;
+        if (this.input) this.rebuild();
+    }
+
     dispose(): void {
         if (this.disposed) return;
         this.clear();
@@ -58,7 +69,11 @@ export class CountryLabelLayer {
         if (!input) return;
         this.clear();
         this.input = input;
-        for (const placement of calculateCountryLabelPlacements(input.ownership, input.countries)) {
+        const placements = filterCountryLabelPlacements(
+            calculateCountryLabelPlacements(input.ownership, input.countries),
+            this.density,
+        );
+        for (const placement of placements) {
             const canvas = document.createElement('canvas');
             const context = canvas.getContext('2d')!;
             context.font = '700 42px sans-serif';

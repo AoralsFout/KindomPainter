@@ -10,6 +10,7 @@ import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import { sortTimelineEvents } from '@/domain/timeline';
 import { useCountryNamesAtCursor } from '@/composables/useCountryNamesAtCursor';
 import { countOwnAndInheritedEvents } from '@/domain/branchVisibility';
+import { countryMatchesQuery, eventMatchesQuery } from '@/domain/catalogFilter';
 
 const editorStore = useEditorStore();
 const projectStore = useProjectStore();
@@ -18,10 +19,20 @@ const countrySelectionStore = useCountrySelectionStore();
 const overlayStore = useTerritoryOverlayStore();
 const { project, activeBranchId, activeBranch, visibleEvents, currentDate, currentEventId } = storeToRefs(projectStore);
 const { selectedCountryId } = storeToRefs(countrySelectionStore);
-const activeCountries = computed(() => project.value.countries.filter((country) => !country.archived));
-const archivedCountries = computed(() => project.value.countries.filter((country) => country.archived));
 const timelineEvents = computed(() => sortTimelineEvents(visibleEvents.value));
 const countryNames = useCountryNamesAtCursor();
+const countryQuery = ref('');
+const eventQuery = ref('');
+const filteredCountries = computed(() => project.value.countries.filter((country) => countryMatchesQuery(
+    country,
+    countryNames.value.get(country.id) ?? country.name,
+    countryQuery.value,
+)));
+const activeCountries = computed(() => filteredCountries.value.filter((country) => !country.archived));
+const archivedCountries = computed(() => filteredCountries.value.filter((country) => country.archived));
+const filteredTimelineEvents = computed(() => timelineEvents.value.filter((event) => (
+    eventMatchesQuery(event, eventQuery.value)
+)));
 type LeftPanelTab = 'world' | 'history';
 const activeTab = ref<LeftPanelTab>('world');
 const branchFormMode = ref<'create' | 'rename' | null>(null);
@@ -117,6 +128,10 @@ function submitBranchForm(): void {
                     <h3>世界线</h3>
                     <button class="section-action" type="button" @click="beginCreateBranch">+ 分支</button>
                 </div>
+                <label v-if="project.countries.length > 0" class="catalog-search">
+                    <input v-model="countryQuery" type="search" placeholder="搜索国家名称或备注" aria-label="筛选国家" />
+                    <small>{{ filteredCountries.length }}/{{ project.countries.length }}</small>
+                </label>
                 <button v-for="branch in project.branches" :key="branch.id" type="button" class="tree-item"
                     :class="{ active: branch.id === activeBranchId }" @click="projectStore.selectBranch(branch.id)">
                     <span class="branch-dot"></span>
@@ -177,7 +192,7 @@ function submitBranchForm(): void {
                         <small>圈选放弃</small>
                     </button>
                     <p v-if="activeCountries.length === 0" class="archived-only-tip">
-                        没有活跃国家；可从归档区恢复
+                        {{ countryQuery ? '没有匹配的活跃国家' : '没有活跃国家；可从归档区恢复' }}
                     </p>
                     <button
                         v-for="country in activeCountries"
@@ -218,10 +233,15 @@ function submitBranchForm(): void {
                 <h2>历史事件</h2>
                 <span class="year-label">{{ timelineEvents.length }} 项</span>
             </header>
+            <label class="catalog-search">
+                <input v-model="eventQuery" type="search" placeholder="搜索标题、描述、标签或年份" aria-label="筛选历史事件" />
+                <small>{{ filteredTimelineEvents.length }}/{{ timelineEvents.length }}</small>
+            </label>
             <div class="event-scroll" tabindex="0" aria-label="历史事件列表">
                 <p v-if="timelineEvents.length === 0" class="archived-only-tip">尚无历史事件</p>
+                <p v-else-if="filteredTimelineEvents.length === 0" class="archived-only-tip">没有匹配的历史事件</p>
                 <button
-                    v-for="event in timelineEvents"
+                    v-for="event in filteredTimelineEvents"
                     :key="event.id"
                     type="button"
                     class="tree-item event-item"
@@ -296,6 +316,25 @@ function submitBranchForm(): void {
     scrollbar-color: rgb(100 116 139 / 45%) transparent;
     scrollbar-width: thin;
 }
+
+.catalog-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4vw;
+    align-items: center;
+}
+
+.catalog-search input {
+    min-width: 0;
+    padding: 0.42vw 0.5vw;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.4vw;
+    color: #1f2937;
+    background: rgb(255 255 255 / 86%);
+    font-size: 0.68vw;
+}
+
+.catalog-search small { color: #7b8492; font-size: 0.6vw; font-variant-numeric: tabular-nums; }
 
 .event-scroll {
     display: flex;

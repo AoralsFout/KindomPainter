@@ -15,6 +15,49 @@ export interface CountryLabelPlacement {
     readonly cellCount: number;
 }
 
+export type CountryLabelDensity = 'low' | 'standard' | 'high';
+
+const LABEL_DENSITY_RULES: Readonly<Record<CountryLabelDensity, Readonly<{
+    relativeArea: number;
+    limit: number;
+    padding: number;
+}>>> = Object.freeze({
+    low: { relativeArea: 0.08, limit: 24, padding: 0.006 },
+    standard: { relativeArea: 0.015, limit: 64, padding: 0.003 },
+    high: { relativeArea: 0, limit: 200, padding: 0.001 },
+});
+
+function paddedBoundsOverlap(
+    left: CountryLabelPlacement,
+    right: CountryLabelPlacement,
+    padding: number,
+): boolean {
+    return left.bounds.minU - padding < right.bounds.maxU + padding
+        && left.bounds.maxU + padding > right.bounds.minU - padding
+        && left.bounds.minV - padding < right.bounds.maxV + padding
+        && left.bounds.maxV + padding > right.bounds.minV - padding;
+}
+
+/** 面积较大的国家优先；相邻标签保留安全间距，密度档位只影响显示、不改变布局来源。 */
+export function filterCountryLabelPlacements(
+    placements: readonly CountryLabelPlacement[],
+    density: CountryLabelDensity,
+): readonly CountryLabelPlacement[] {
+    if (placements.length === 0) return Object.freeze([]);
+    const rule = LABEL_DENSITY_RULES[density];
+    const largest = Math.max(...placements.map((placement) => placement.cellCount));
+    const candidates = [...placements]
+        .filter((placement) => placement.cellCount >= largest * rule.relativeArea)
+        .sort((a, b) => b.cellCount - a.cellCount || a.countryId.localeCompare(b.countryId));
+    const accepted: CountryLabelPlacement[] = [];
+    for (const candidate of candidates) {
+        if (accepted.length >= rule.limit) break;
+        if (accepted.some((item) => paddedBoundsOverlap(item, candidate, rule.padding))) continue;
+        accepted.push(candidate);
+    }
+    return Object.freeze(accepted);
+}
+
 interface LabelRectangle {
     left: number;
     right: number;

@@ -36,6 +36,7 @@ import {
     copyMapLayerVisibility,
     type MapLayerVisibility,
 } from './mapDisplay';
+import type { CountryLabelDensity } from '@/territory/countryLabelPlacement';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -234,6 +235,11 @@ export class MapScene {
         if (this.disposed) return;
         this.layerVisibility = copyMapLayerVisibility(visibility);
         this.applyLayerVisibility();
+    }
+
+    setCountryLabelDensity(density: CountryLabelDensity): void {
+        if (this.disposed) return;
+        this.countryLabelLayer.setDensity(density);
     }
 
     setTerritoryStroke(points: readonly NormalizedPoint[], color: string): void {

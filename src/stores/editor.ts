@@ -17,6 +17,7 @@ import {
     copyMapLayerVisibility,
     type MapContentLayerId,
 } from '@/map/mapDisplay';
+import type { CountryLabelDensity } from '@/territory/countryLabelPlacement';
 
 // 编辑器瞬态状态：当前工具和尚未进入领域模型的显示选项。
 export const useEditorStore = defineStore('editor', () => {
@@ -28,6 +29,7 @@ export const useEditorStore = defineStore('editor', () => {
     const rightPanelCollapsed = ref(false);
     const mapLayerVisibility = reactive(copyMapLayerVisibility());
     const mapLegendVisible = ref(true);
+    const countryLabelDensity = ref<CountryLabelDensity>('standard');
 
     const defaultFacility = facilityPreset('city');
     const facility = reactive<FacilityBrushOptions>({ name: '', icon: defaultFacility.icon, color: defaultFacility.color, size: defaultFacility.size, notes: '' });
@@ -71,6 +73,7 @@ export const useEditorStore = defineStore('editor', () => {
         mapLayerVisibility[layer] = visible;
     };
     const setMapLegendVisible = (visible: boolean) => { mapLegendVisible.value = visible; };
+    const setCountryLabelDensity = (density: CountryLabelDensity) => { countryLabelDensity.value = density; };
 
     return {
         activeTool,
@@ -81,6 +84,7 @@ export const useEditorStore = defineStore('editor', () => {
         rightPanelCollapsed,
         mapLayerVisibility,
         mapLegendVisible,
+        countryLabelDensity,
         facility,
         contentPlacementError,
         contentPlacementStatus,
@@ -95,5 +99,6 @@ export const useEditorStore = defineStore('editor', () => {
         toggleRightPanel,
         setMapLayerVisible,
         setMapLegendVisible,
+        setCountryLabelDensity,
     };
 });

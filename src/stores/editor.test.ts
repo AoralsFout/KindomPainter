@@ -65,12 +65,15 @@ describe('editor store', () => {
         const store = useEditorStore();
         expect(Object.values(store.mapLayerVisibility).every(Boolean)).toBe(true);
         expect(store.mapLegendVisible).toBe(true);
+        expect(store.countryLabelDensity).toBe('standard');
 
         store.setMapLayerVisible('paths', false);
         store.setMapLegendVisible(false);
+        store.setCountryLabelDensity('low');
 
         expect(store.mapLayerVisibility.paths).toBe(false);
         expect(store.mapLayerVisibility.facilities).toBe(true);
         expect(store.mapLegendVisible).toBe(false);
+        expect(store.countryLabelDensity).toBe('low');
     });
 });
