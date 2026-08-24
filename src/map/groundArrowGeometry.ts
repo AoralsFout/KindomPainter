@@ -45,5 +45,16 @@ export function createGroundArrowGeometry(
         positions[index * 3 + 1] = Math.max(0, sampleHeight(uv.u, uv.v)) + SURFACE_OFFSET;
         positions[index * 3 + 2] = point.z;
     });
-    return { positions, indices: [0, 1, 2, 2, 1, 3, 4, 5, 6] };
+    // 箭头底边在杆身宽度处细分，并复用杆身末端顶点。这样即使两侧地形高度
+    // 差异很大，箭头和杆身仍沿同一条三维边连接，不会因各自平面插值而裂开。
+    return {
+        positions,
+        indices: [
+            0, 1, 2,
+            2, 1, 3,
+            4, 2, 6,
+            2, 3, 6,
+            3, 5, 6,
+        ],
+    };
 }
