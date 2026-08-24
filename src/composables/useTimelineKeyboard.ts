@@ -1,11 +1,12 @@
 import { onMounted, onUnmounted } from 'vue';
-import { isTextEditingTarget, timelineKeyboardAction } from '@/domain/timelineKeyboard';
+import { timelineKeyboardAction } from '@/domain/timelineKeyboard';
+import { blocksUnmodifiedEditorShortcut } from '@/domain/keyboardShortcuts';
 import { useProjectStore } from '@/stores/project';
 
 export function useTimelineKeyboard(): void {
     const projectStore = useProjectStore();
     const handleKeyDown = (event: KeyboardEvent): void => {
-        if (event.altKey || event.ctrlKey || event.metaKey || isTextEditingTarget(event.target)) return;
+        if (blocksUnmodifiedEditorShortcut(event)) return;
         const action = timelineKeyboardAction(event.key, event.shiftKey);
         if (!action) return;
         event.preventDefault();

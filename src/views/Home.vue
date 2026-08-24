@@ -8,6 +8,7 @@ import CountryCreationDialog from '@/components/home/CountryCreationDialog.vue';
 import TerritoryOverlayDialog from '@/components/home/TerritoryOverlayDialog.vue';
 import TimelineBar from '@/components/home/TimelineBar.vue';
 import MapLegend from '@/components/home/MapLegend.vue';
+import ShortcutHelpDialog from '@/components/home/ShortcutHelpDialog.vue';
 import { useTerritoryDerivedStore } from '@/stores/territoryDerived';
 import { useTimelineKeyboard } from '@/composables/useTimelineKeyboard';
 import { useToolKeyboard } from '@/composables/useToolKeyboard';
@@ -17,12 +18,14 @@ import { ref } from 'vue';
 import { useProjectPersistence } from '@/composables/useProjectPersistence';
 import type { MapExportOptions } from '@/map/mapExport';
 import { useCommandKeyboard } from '@/composables/useCommandKeyboard';
+import { useShortcutHelpKeyboard } from '@/composables/useShortcutHelpKeyboard';
 
 useTerritoryDerivedStore().start();
 useTimelineKeyboard();
 useToolKeyboard();
 useProjectPersistence();
 useCommandKeyboard();
+useShortcutHelpKeyboard();
 const editorStore = useEditorStore();
 const { leftPanelCollapsed, rightPanelCollapsed } = storeToRefs(editorStore);
 const mapCanvas = ref<InstanceType<typeof MapCanvas> | null>(null);
@@ -59,6 +62,7 @@ async function handlePngExport(request: { options: MapExportOptions; complete: (
         <CountryCreationDialog />
         <TerritoryOverlayDialog />
         <TimelineBar />
+        <ShortcutHelpDialog />
     </div>
 </template>
 

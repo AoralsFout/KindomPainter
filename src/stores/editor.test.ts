@@ -66,6 +66,7 @@ describe('editor store', () => {
         expect(Object.values(store.mapLayerVisibility).every(Boolean)).toBe(true);
         expect(store.mapLegendVisible).toBe(true);
         expect(store.countryLabelDensity).toBe('standard');
+        expect(store.shortcutHelpOpen).toBe(false);
 
         store.setMapLayerVisible('paths', false);
         store.setMapLegendVisible(false);
@@ -75,5 +76,7 @@ describe('editor store', () => {
         expect(store.mapLayerVisibility.facilities).toBe(true);
         expect(store.mapLegendVisible).toBe(false);
         expect(store.countryLabelDensity).toBe('low');
+        store.setShortcutHelpOpen(true);
+        expect(store.shortcutHelpOpen).toBe(true);
     });
 });

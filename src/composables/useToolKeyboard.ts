@@ -1,12 +1,12 @@
 import { onMounted, onUnmounted } from 'vue';
-import { isTextEditingTarget } from '@/domain/timelineKeyboard';
+import { blocksUnmodifiedEditorShortcut } from '@/domain/keyboardShortcuts';
 import { toolForKeyboardKey } from '@/domain/toolKeyboard';
 import { useToolSelection } from '@/composables/useToolSelection';
 
 export function useToolKeyboard(): void {
     const selectTool = useToolSelection();
     const handleKeyDown = (event: KeyboardEvent): void => {
-        if (event.altKey || event.ctrlKey || event.metaKey || isTextEditingTarget(event.target)) return;
+        if (blocksUnmodifiedEditorShortcut(event)) return;
         const tool = toolForKeyboardKey(event.key);
         if (!tool) return;
         event.preventDefault();

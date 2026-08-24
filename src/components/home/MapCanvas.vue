@@ -40,7 +40,7 @@ import { useCountrySelectionStore } from '@/stores/countrySelection';
 import { territoryOwnerAtPoint } from '@/territory/territoryHitTest';
 import { UNCLAIMED_COUNTRY_ID } from '@/domain/identity';
 import { useContentSelectionStore } from '@/stores/contentSelection';
-import { isTextEditingTarget } from '@/domain/timelineKeyboard';
+import { blocksUnmodifiedEditorShortcut } from '@/domain/keyboardShortcuts';
 
 const containerRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -232,7 +232,7 @@ function handlePointerUp(event: PointerEvent): void {
 }
 
 function handleContentKeydown(event: KeyboardEvent): void {
-    if (isTextEditingTarget(event.target)) return;
+    if (blocksUnmodifiedEditorShortcut(event)) return;
     if (store.activeTool === 'path' && event.key === 'Enter') {
         event.preventDefault();
         finishPathDraft();

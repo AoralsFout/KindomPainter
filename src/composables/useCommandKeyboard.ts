@@ -1,11 +1,11 @@
 import { onMounted, onUnmounted } from 'vue';
-import { isTextEditingTarget } from '@/domain/timelineKeyboard';
+import { blocksCommandShortcut } from '@/domain/keyboardShortcuts';
 import { useProjectStore } from '@/stores/project';
 
 export function useCommandKeyboard(): void {
     const projectStore = useProjectStore();
     const handleKeydown = (event: KeyboardEvent): void => {
-        if ((!event.ctrlKey && !event.metaKey) || event.altKey || isTextEditingTarget(event.target)) return;
+        if (blocksCommandShortcut(event)) return;
         const key = event.key.toLowerCase();
         const isUndo = key === 'z' && !event.shiftKey;
         const isRedo = key === 'y' || (key === 'z' && event.shiftKey);

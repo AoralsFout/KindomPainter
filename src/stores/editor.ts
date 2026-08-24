@@ -30,6 +30,7 @@ export const useEditorStore = defineStore('editor', () => {
     const mapLayerVisibility = reactive(copyMapLayerVisibility());
     const mapLegendVisible = ref(true);
     const countryLabelDensity = ref<CountryLabelDensity>('standard');
+    const shortcutHelpOpen = ref(false);
 
     const defaultFacility = facilityPreset('city');
     const facility = reactive<FacilityBrushOptions>({ name: '', icon: defaultFacility.icon, color: defaultFacility.color, size: defaultFacility.size, notes: '' });
@@ -74,6 +75,7 @@ export const useEditorStore = defineStore('editor', () => {
     };
     const setMapLegendVisible = (visible: boolean) => { mapLegendVisible.value = visible; };
     const setCountryLabelDensity = (density: CountryLabelDensity) => { countryLabelDensity.value = density; };
+    const setShortcutHelpOpen = (open: boolean) => { shortcutHelpOpen.value = open; };
 
     return {
         activeTool,
@@ -85,6 +87,7 @@ export const useEditorStore = defineStore('editor', () => {
         mapLayerVisibility,
         mapLegendVisible,
         countryLabelDensity,
+        shortcutHelpOpen,
         facility,
         contentPlacementError,
         contentPlacementStatus,
@@ -100,5 +103,6 @@ export const useEditorStore = defineStore('editor', () => {
         setMapLayerVisible,
         setMapLegendVisible,
         setCountryLabelDensity,
+        setShortcutHelpOpen,
     };
 });

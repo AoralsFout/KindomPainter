@@ -2,11 +2,7 @@ export type TimelineKeyboardAction =
     | { readonly type: 'year'; readonly delta: -1 | 1 }
     | { readonly type: 'event'; readonly delta: -1 | 1 };
 
-export function isTextEditingTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) return false;
-    if (target.isContentEditable) return true;
-    return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-}
+export { isTextEditingTarget } from './keyboardShortcuts';
 
 export function timelineKeyboardAction(
     key: string,

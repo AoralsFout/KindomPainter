@@ -5,6 +5,7 @@ import { useProjectPersistenceStore } from '@/stores/projectPersistence';
 import { useProjectStore } from '@/stores/project';
 import { createProjectFile, importProjectFile, projectFileErrorMessage } from '@/domain/projectFile';
 import { MAP_EXPORT_RESOLUTIONS, type MapExportLayerPreset, type MapExportOptions } from '@/map/mapExport';
+import { useEditorStore } from '@/stores/editor';
 
 const emit = defineEmits<{
     exportPng: [request: { options: MapExportOptions; complete: (blob?: Blob, error?: unknown) => void }];
@@ -13,6 +14,7 @@ const emit = defineEmits<{
 const terrainSettings = useTerrainSettingsStore();
 const persistence = useProjectPersistenceStore();
 const projectStore = useProjectStore();
+const editorStore = useEditorStore();
 const importInput = ref<HTMLInputElement | null>(null);
 const fileStatus = ref('');
 const fileError = ref('');
@@ -85,6 +87,7 @@ function exportPng(): void {
                 <option value="terrain-only">纯地形</option>
             </select>
             <button type="button" class="top-button" @click="exportPng">导出 PNG</button>
+            <button type="button" class="top-button help-button" title="快捷键帮助（?）" aria-label="打开快捷键帮助" @click="editorStore.setShortcutHelpOpen(true)">?</button>
             <input ref="importInput" class="file-input" type="file" accept=".json,.kingdom.json,application/json" aria-label="选择项目文件" @change="importProject" />
             <span v-if="fileStatus" class="file-message success" role="status">{{ fileStatus }}</span>
             <span v-if="fileError" class="file-message error" role="alert" :title="fileError">导入失败</span>
@@ -139,6 +142,7 @@ function exportPng(): void {
 }
 
 .top-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.help-button { width: 1.65rem; padding-inline: 0; border-radius: 50%; font-weight: 800; }
 
 .top-select {
     padding: 0.22vw 0.35vw;
