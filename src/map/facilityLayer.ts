@@ -5,6 +5,23 @@ import { uvToWorldPoint } from './mapCoordinates';
 
 type HeightSampler = (u: number, v: number) => number;
 
+export interface FacilityVisualLayout {
+    readonly iconScale: number;
+    readonly labelWidth: number;
+    readonly labelHeight: number;
+    readonly labelOffsetY: number;
+}
+
+export function facilityVisualLayout(nameLength: number, size: number): FacilityVisualLayout {
+    const iconScale = 0.24 * size;
+    return {
+        iconScale,
+        labelWidth: Math.min(2.4, 0.55 + nameLength * 0.115) * size,
+        labelHeight: 0.28 * size,
+        labelOffsetY: (0.24 * 0.72 + 0.09) * size,
+    };
+}
+
 function iconTexture(facility: Facility, selected: boolean): THREE.CanvasTexture {
     const appearance = resolveFacilityAppearance(facility);
     const canvas = document.createElement('canvas');
@@ -70,15 +87,15 @@ export class FacilityLayer {
             const item = new THREE.Group();
             item.position.set(world.x, surfaceY + 0.025, world.z);
             item.userData.facilityId = facility.id;
+            const layout = facilityVisualLayout(facility.name.length, appearance.size);
 
             const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(facility, selected), transparent: true, depthWrite: false, depthTest: true }));
-            const iconScale = 0.24 * appearance.size;
-            icon.scale.set(iconScale, iconScale, 1); icon.renderOrder = 9;
+            icon.scale.set(layout.iconScale, layout.iconScale, 1); icon.renderOrder = 9;
             item.add(icon);
 
             const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(facility.name, selected), transparent: true, depthWrite: false, depthTest: true }));
-            label.position.y = iconScale * 0.72 + 0.09;
-            label.scale.set(Math.min(2.4, 0.55 + facility.name.length * 0.115), 0.28, 1);
+            label.position.y = layout.labelOffsetY;
+            label.scale.set(layout.labelWidth, layout.labelHeight, 1);
             label.renderOrder = 10;
             item.add(label);
             this.group.add(item);
