@@ -6,7 +6,7 @@ const TEXT_BASE_WORLD_HEIGHT = 0.4;
 const TEXT_SURFACE_OFFSET = 0.012;
 const FLOATING_TEXT_SURFACE_OFFSET = 0.055;
 const FLOATING_TEXT_BASE_OFFSET = 0.12;
-const FLOATING_TEXT_LEADER_GAP = 0.12;
+const FLOATING_TEXT_LEADER_GAP = 0.08;
 
 export interface AnnotationTextLayout {
     readonly worldWidth: number;

@@ -39,6 +39,6 @@ describe('annotation text visual', () => {
 
         expect(small.labelCenterY).toBeCloseTo(0.4 + 0.055 + 0.012);
         expect(small.leaderEndY).toBeGreaterThan(small.leaderStartY);
-        expect(large.leaderEndY - large.leaderStartY).toBeCloseTo(0.24);
+        expect(large.leaderEndY - large.leaderStartY).toBeCloseTo(0.16);
     });
 });
