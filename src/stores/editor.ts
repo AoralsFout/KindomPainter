@@ -32,7 +32,7 @@ export const useEditorStore = defineStore('editor', () => {
         kind: 'arrow',
         label: '',
         notes: '',
-        textSize: DEFAULT_TEXT_ANNOTATION_SIZE,
+        textSize: String(DEFAULT_TEXT_ANNOTATION_SIZE),
         textPlacement: 'floating',
     });
 

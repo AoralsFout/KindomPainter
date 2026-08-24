@@ -101,7 +101,7 @@ const annotationInspectorVisible = computed(() => (
 ));
 const annotationLabelDraft = ref('');
 const annotationNotesDraft = ref('');
-const annotationSizeDraft = ref(DEFAULT_TEXT_ANNOTATION_SIZE);
+const annotationSizeDraft = ref(String(DEFAULT_TEXT_ANNOTATION_SIZE));
 const annotationPlacementDraft = ref<TextAnnotationPlacement>('floating');
 const annotationEditStatus = ref('');
 const annotationEditError = ref('');
@@ -192,7 +192,7 @@ watch([selectedAnnotationId, currentDate, currentEventId], () => {
     const annotation = selectedAnnotation.value;
     annotationLabelDraft.value = annotation?.kind === 'text' ? annotation.text : annotation?.name ?? '';
     annotationNotesDraft.value = annotation?.notes ?? '';
-    annotationSizeDraft.value = annotation?.kind === 'text' ? annotation.size ?? 1 : DEFAULT_TEXT_ANNOTATION_SIZE;
+    annotationSizeDraft.value = String(annotation?.kind === 'text' ? annotation.size ?? 1 : DEFAULT_TEXT_ANNOTATION_SIZE);
     annotationPlacementDraft.value = annotation?.kind === 'text' ? annotation.placement ?? 'floating' : 'floating';
     annotationEditStatus.value = '';
     annotationEditError.value = '';
@@ -236,7 +236,7 @@ function saveAnnotation(): void {
                 ? {
                     ...annotation,
                     text: annotationLabelDraft.value,
-                    size: annotationSizeDraft.value,
+                    size: Number(annotationSizeDraft.value),
                     placement: annotationPlacementDraft.value,
                     notes: annotationNotesDraft.value,
                 }
@@ -464,7 +464,7 @@ function retainHistoryAndApply(): void {
                     <template v-if="selectedAnnotation.kind === 'text'">
                         <label class="stacked-field">
                             <span>文字大小（倍率）</span>
-                            <input v-model.number="annotationSizeDraft" type="number" step="any" inputmode="decimal" aria-label="检查器文字大小" />
+                            <input v-model="annotationSizeDraft" type="text" inputmode="decimal" aria-label="检查器文字大小" autocomplete="off" />
                             <small>可输入任意大于 0 的数值</small>
                         </label>
                         <div class="stacked-field">
@@ -780,7 +780,7 @@ function retainHistoryAndApply(): void {
                     <template v-if="editorStore.arrow.kind === 'text'">
                         <label class="stacked-field">
                             <span>文字大小（倍率）</span>
-                            <input v-model.number="editorStore.arrow.textSize" type="number" step="any" inputmode="decimal" aria-label="文字大小" />
+                            <input v-model="editorStore.arrow.textSize" type="text" inputmode="decimal" aria-label="文字大小" autocomplete="off" />
                             <small>可输入任意大于 0 的数值</small>
                         </label>
                         <div class="stacked-field">

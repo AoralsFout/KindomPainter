@@ -11,7 +11,7 @@ describe('editor store', () => {
         const store = useEditorStore();
         expect(store.activeTool).toBe('cursor');
         expect(store.facility.size).toBe(0.1);
-        expect(store.arrow.textSize).toBe(0.1);
+        expect(store.arrow.textSize).toBe('0.1');
         expect(store.arrow.textPlacement).toBe('floating');
     });
 

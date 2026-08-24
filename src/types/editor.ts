@@ -38,6 +38,7 @@ export interface ArrowBrushOptions {
     kind: 'arrow' | 'text';
     label: string;
     notes: string;
-    textSize: number;
+    /** 自由数值文本；提交时再转换，避免浏览器原生 number 输入约束。 */
+    textSize: string;
     textPlacement: TextAnnotationPlacement;
 }
