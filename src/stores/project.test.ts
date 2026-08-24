@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import type { WorldBranch } from '@/domain/model';
+import { replayWorldContent } from '@/domain/contentReplay';
 import { makeEmptyProjectFixture } from '@/domain/testing/projectFixtures';
 import { useProjectStore } from './project';
 
@@ -144,6 +145,27 @@ describe('project store', () => {
         expect(store.project.branches[0]!.events).toHaveLength(0);
         expect(store.redo()).toBe(true);
         expect(store.project.terrain.seed).toBe('undoable-seed');
+    });
+
+    it('records content disappearance as an undoable event at the current year', () => {
+        const store = useProjectStore();
+        const facility = store.commitFacility({
+            name: '旧城', icon: 'city', color: '#d96f4b', size: 0.1,
+            position: { u: 0.5, v: 0.5 }, facilityId: 'facility:old', eventId: 'event:create',
+        });
+        store.setCurrentDate({ year: 20 });
+
+        const event = store.commitContentRemoval({
+            kind: 'facility', entityId: facility.id, eventId: 'event:remove',
+        });
+
+        expect(event.title).toBe('设施消失：旧城');
+        expect(replayWorldContent(store.visibleEvents, { year: 19 }).facilities).toHaveLength(1);
+        expect(replayWorldContent(store.visibleEvents, { year: 20 }).facilities).toHaveLength(0);
+        expect(store.undo()).toBe(true);
+        expect(replayWorldContent(store.visibleEvents, { year: 20 }).facilities).toHaveLength(1);
+        expect(store.redo()).toBe(true);
+        expect(replayWorldContent(store.visibleEvents, { year: 20 }).facilities).toHaveLength(0);
     });
 
     it('records a validated country rename without changing editing context', () => {

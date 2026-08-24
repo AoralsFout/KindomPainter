@@ -26,6 +26,7 @@ import {
 import { PATH_KIND_LABELS } from '@/domain/path';
 import type { PathKind, TextAnnotationPlacement } from '@/domain/model';
 import { DEFAULT_TEXT_ANNOTATION_SIZE } from '@/domain/annotation';
+import type { RemovableWorldContentKind } from '@/domain/contentRemoval';
 
 const editorStore = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
@@ -108,6 +109,9 @@ const annotationEditError = ref('');
 const facilitySizeDraft = ref(0.1);
 const facilityEditStatus = ref('');
 const facilityEditError = ref('');
+const contentRemovalConfirmation = ref<RemovableWorldContentKind | null>(null);
+const contentRemovalStatus = ref('');
+const contentRemovalError = ref('');
 const foundationDate = computed(() => {
     const country = selectedCountry.value;
     const branch = activeBranch.value;
@@ -204,6 +208,12 @@ watch([selectedFacilityId, currentDate, currentEventId], () => {
     facilityEditError.value = '';
 }, { immediate: true });
 
+watch([selectedFacilityId, selectedPathId, selectedAnnotationId, currentDate, currentEventId], () => {
+    contentRemovalConfirmation.value = null;
+    contentRemovalStatus.value = '';
+    contentRemovalError.value = '';
+});
+
 function saveFacilitySize(): void {
     const facility = selectedFacility.value;
     const appearance = selectedFacilityAppearance.value;
@@ -247,6 +257,30 @@ function saveAnnotation(): void {
     } catch (error) {
         annotationEditStatus.value = '';
         annotationEditError.value = error instanceof Error ? error.message : '标注无法保存';
+    }
+}
+
+function requestContentRemoval(kind: RemovableWorldContentKind): void {
+    contentRemovalConfirmation.value = kind;
+    contentRemovalStatus.value = '';
+    contentRemovalError.value = '';
+}
+
+function removeSelectedContent(kind: RemovableWorldContentKind): void {
+    const entityId = kind === 'facility'
+        ? selectedFacility.value?.id
+        : kind === 'path'
+            ? selectedPath.value?.id
+            : selectedAnnotation.value?.id;
+    if (!entityId) return;
+    try {
+        const event = projectStore.commitContentRemoval({ kind, entityId });
+        contentRemovalConfirmation.value = null;
+        contentRemovalError.value = '';
+        contentRemovalStatus.value = `${event.title}；此前年份仍可回放`;
+    } catch (error) {
+        contentRemovalStatus.value = '';
+        contentRemovalError.value = error instanceof Error ? error.message : '内容无法删除';
     }
 }
 
@@ -479,6 +513,18 @@ function retainHistoryAndApply(): void {
                     <p v-if="annotationEditStatus" class="message success" role="status">{{ annotationEditStatus }}</p>
                     <button class="primary-btn" type="submit">保存为当前年份事件</button>
                 </form>
+                <section class="archive-actions">
+                    <div v-if="contentRemovalConfirmation === 'annotation'" class="archive-confirmation" role="alert">
+                        <strong>从 {{ currentDate.year }} 年起删除这个标注？</strong>
+                        <p>删除会写入当前世界线；更早年份、其他分支和原始事件保持不变。</p>
+                        <div class="button-row">
+                            <button class="danger-btn" type="button" @click="removeSelectedContent('annotation')">确认删除</button>
+                            <button class="ghost-btn" type="button" @click="contentRemovalConfirmation = null">取消</button>
+                        </div>
+                    </div>
+                    <button v-else class="ghost-btn archive-trigger" type="button" @click="requestContentRemoval('annotation')">删除标注…</button>
+                    <p v-if="contentRemovalError" class="message error" role="alert">{{ contentRemovalError }}</p>
+                </section>
             </section>
 
             <section v-else-if="pathInspectorVisible && selectedPath" class="facility-inspector">
@@ -492,6 +538,18 @@ function retainHistoryAndApply(): void {
                 <section class="facility-notes">
                     <span>备注</span>
                     <p>{{ selectedPath.notes || '暂无备注' }}</p>
+                </section>
+                <section class="archive-actions">
+                    <div v-if="contentRemovalConfirmation === 'path'" class="archive-confirmation" role="alert">
+                        <strong>从 {{ currentDate.year }} 年起删除这条路径？</strong>
+                        <p>删除会写入当前世界线；更早年份、其他分支和原始事件保持不变。</p>
+                        <div class="button-row">
+                            <button class="danger-btn" type="button" @click="removeSelectedContent('path')">确认删除</button>
+                            <button class="ghost-btn" type="button" @click="contentRemovalConfirmation = null">取消</button>
+                        </div>
+                    </div>
+                    <button v-else class="ghost-btn archive-trigger" type="button" @click="requestContentRemoval('path')">删除路径…</button>
+                    <p v-if="contentRemovalError" class="message error" role="alert">{{ contentRemovalError }}</p>
                 </section>
             </section>
 
@@ -534,6 +592,18 @@ function retainHistoryAndApply(): void {
                     <p v-if="facilityEditStatus" class="message success" role="status">{{ facilityEditStatus }}</p>
                     <button class="primary-btn" type="submit" :disabled="!facilitySizeDirty">保存为当前年份事件</button>
                 </form>
+                <section class="archive-actions">
+                    <div v-if="contentRemovalConfirmation === 'facility'" class="archive-confirmation" role="alert">
+                        <strong>从 {{ currentDate.year }} 年起删除这个设施？</strong>
+                        <p>删除会写入当前世界线；更早年份、其他分支和原始事件保持不变。</p>
+                        <div class="button-row">
+                            <button class="danger-btn" type="button" @click="removeSelectedContent('facility')">确认删除</button>
+                            <button class="ghost-btn" type="button" @click="contentRemovalConfirmation = null">取消</button>
+                        </div>
+                    </div>
+                    <button v-else class="ghost-btn archive-trigger" type="button" @click="requestContentRemoval('facility')">删除设施…</button>
+                    <p v-if="contentRemovalError" class="message error" role="alert">{{ contentRemovalError }}</p>
+                </section>
             </section>
 
             <section v-else-if="countryInspectorVisible && selectedCountry" class="country-inspector">
@@ -646,7 +716,9 @@ function retainHistoryAndApply(): void {
 
             <div v-else-if="activeTool === 'cursor'" class="empty-tip">
                 <p class="tip-main">{{ activeToolDef.hint }}</p>
-                <p class="tip-sub">点击地图上的设施或国家可查看资料</p>
+                <p class="tip-sub">点击地图上的设施、路径、标注或国家可查看资料</p>
+                <p v-if="contentRemovalStatus" class="message success" role="status">{{ contentRemovalStatus }}</p>
+                <p v-if="contentRemovalError" class="message error" role="alert">{{ contentRemovalError }}</p>
             </div>
 
             <template v-else>

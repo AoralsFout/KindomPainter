@@ -22,6 +22,10 @@ import { TerritorySnapshotCache } from '@/territory/snapshotCache';
 import { appendFacility, type AppendFacilityInput } from '@/domain/facility';
 import { appendWorldPath, type AppendWorldPathInput } from '@/domain/path';
 import { appendWorldAnnotation, type AppendAnnotationInput } from '@/domain/annotation';
+import {
+    appendContentRemoval,
+    type AppendContentRemovalInput,
+} from '@/domain/contentRemoval';
 import { ProjectCommandHistory, type ProjectSessionSnapshot } from '@/domain/commandHistory';
 
 export const useProjectStore = defineStore('project', () => {
@@ -325,6 +329,20 @@ export const useProjectStore = defineStore('project', () => {
         return commit.annotation;
     }
 
+    function commitContentRemoval(
+        input: Omit<AppendContentRemovalInput, 'project' | 'branchId' | 'at'>,
+    ): TimelineEvent {
+        if (currentEventId.value) throw new Error('请先回到该年份末再删除内容');
+        const commit = appendContentRemoval({
+            ...input,
+            project: project.value,
+            branchId: activeBranchId.value,
+            at: currentDate.value,
+        });
+        applyCommand(commit.project, commit.event.title);
+        return commit.event;
+    }
+
     function restoreCommandSnapshot(snapshot: ProjectSessionSnapshot | null): boolean {
         if (!snapshot) return false;
         pauseTimeline();
@@ -376,6 +394,7 @@ export const useProjectStore = defineStore('project', () => {
         commitFacility,
         commitWorldPath,
         commitWorldAnnotation,
+        commitContentRemoval,
         undo,
         redo,
     };
