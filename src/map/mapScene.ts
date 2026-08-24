@@ -37,6 +37,7 @@ import {
     type MapLayerVisibility,
 } from './mapDisplay';
 import type { CountryLabelDensity } from '@/territory/countryLabelPlacement';
+import { FrameRateWindow } from '@/performance/frameRate';
 
 function createSkyGradient(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -81,17 +82,18 @@ export class MapScene {
     private terrainWorldHeight: (u: number, v: number) => number;
     private terrainPickDebugEnabled = false;
     private layerVisibility = copyMapLayerVisibility();
+    private readonly frameRateWindow = new FrameRateWindow();
     private disposed = false;
 
     constructor(
         private readonly container: HTMLElement,
-        canvas: HTMLCanvasElement,
+        private readonly canvas: HTMLCanvasElement,
         terrainConfig: TerrainConfig,
         terrainResolution: TerrainMeshResolution,
         terrainPickDebugAvailable = false,
     ) {
         this.terrainWorldHeight = createTerrainWorldHeightSampler(terrainConfig);
-        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
         this.skyTexture = createSkyGradient();
@@ -357,6 +359,7 @@ export class MapScene {
         this.waterMaterial.dispose();
         this.skyTexture.dispose();
         this.renderer.dispose();
+        delete this.canvas.dataset.renderFps;
     }
 
     private readonly resize = (): void => {
@@ -368,8 +371,12 @@ export class MapScene {
         this.camera.updateProjectionMatrix();
     };
 
-    private readonly render = (): void => {
-        if (!this.disposed) this.renderer.render(this.scene, this.camera);
+    private readonly render = (timestampMs?: number): void => {
+        if (!this.disposed) {
+            this.renderer.render(this.scene, this.camera);
+            const fps = this.frameRateWindow.record(timestampMs ?? performance.now());
+            if (fps !== null) this.canvas.dataset.renderFps = String(fps);
+        }
     };
 
     private applyLayerVisibility(): void {

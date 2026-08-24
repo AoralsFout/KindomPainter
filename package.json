@@ -11,6 +11,7 @@
     "type-check": "vue-tsc --build",
     "test": "vitest run --maxWorkers=2",
     "test:watch": "vitest",
+    "test:performance": "vitest run src/performance/performanceBaseline.test.ts --maxWorkers=1 --reporter=verbose",
     "check": "run-s test type-check build-only"
   },
   "dependencies": {
