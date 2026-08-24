@@ -103,7 +103,7 @@ const annotationNotesDraft = ref('');
 const annotationSizeDraft = ref(1);
 const annotationEditStatus = ref('');
 const annotationEditError = ref('');
-const facilitySizeDraft = ref(0.35);
+const facilitySizeDraft = ref(0.1);
 const facilityEditStatus = ref('');
 const facilityEditError = ref('');
 const foundationDate = computed(() => {
@@ -196,7 +196,7 @@ watch([selectedAnnotationId, currentDate, currentEventId], () => {
 }, { immediate: true });
 
 watch([selectedFacilityId, currentDate, currentEventId], () => {
-    facilitySizeDraft.value = selectedFacilityAppearance.value?.size ?? 0.35;
+    facilitySizeDraft.value = selectedFacilityAppearance.value?.size ?? 0.1;
     facilityEditStatus.value = '';
     facilityEditError.value = '';
 }, { immediate: true });

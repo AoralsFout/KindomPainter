@@ -1,15 +1,23 @@
 import type { Facility, NormalizedPoint, WorldAnnotation, WorldPath } from '@/domain/model';
+import { resolveFacilityAppearance } from '@/domain/facilityAppearance';
+import { MAP_HEIGHT, MAP_WIDTH } from '@/map/constants';
+import { facilityVisualLayout } from '@/map/facilityVisual';
 
 export function facilityAtPoint(
     facilities: readonly Facility[],
     point: NormalizedPoint,
-    maximumDistance = 0.025,
 ): Facility | null {
     let best: Facility | null = null;
-    let bestDistance = maximumDistance ** 2;
+    let bestDistance = Number.POSITIVE_INFINITY;
     for (const facility of facilities) {
-        const distance = (facility.position.u - point.u) ** 2 + (facility.position.v - point.v) ** 2;
-        if (distance <= bestDistance) {
+        const dx = (facility.position.u - point.u) * MAP_WIDTH;
+        const dz = (facility.position.v - point.v) * MAP_HEIGHT;
+        const distance = dx ** 2 + dz ** 2;
+        const iconRadius = facilityVisualLayout(
+            facility.name.length,
+            resolveFacilityAppearance(facility).size,
+        ).iconScale / 2;
+        if (distance <= iconRadius ** 2 && distance <= bestDistance) {
             bestDistance = distance;
             best = facility;
         }

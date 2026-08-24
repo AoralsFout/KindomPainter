@@ -2,25 +2,9 @@ import * as THREE from 'three';
 import type { Facility } from '@/domain/model';
 import { facilityPreset, resolveFacilityAppearance } from '@/domain/facilityAppearance';
 import { uvToWorldPoint } from './mapCoordinates';
+import { facilityVisualLayout } from './facilityVisual';
 
 type HeightSampler = (u: number, v: number) => number;
-
-export interface FacilityVisualLayout {
-    readonly iconScale: number;
-    readonly labelWidth: number;
-    readonly labelHeight: number;
-    readonly labelOffsetY: number;
-}
-
-export function facilityVisualLayout(nameLength: number, size: number): FacilityVisualLayout {
-    const iconScale = 0.24 * size;
-    return {
-        iconScale,
-        labelWidth: Math.min(2.4, 0.55 + nameLength * 0.115) * size,
-        labelHeight: 0.28 * size,
-        labelOffsetY: (0.24 * 0.72 + 0.09) * size,
-    };
-}
 
 function iconTexture(facility: Facility, selected: boolean): THREE.CanvasTexture {
     const appearance = resolveFacilityAppearance(facility);
@@ -49,6 +33,15 @@ function labelTexture(name: string, selected: boolean): THREE.CanvasTexture {
     return texture;
 }
 
+export function createHorizontalFacilityIcon(texture: THREE.Texture, scale: number): THREE.Mesh {
+    const geometry = new THREE.PlaneGeometry(scale, scale);
+    geometry.rotateX(-Math.PI / 2);
+    return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+        map: texture, transparent: true, depthWrite: false,
+        depthTest: true, toneMapped: false, side: THREE.DoubleSide,
+    }));
+}
+
 export class FacilityLayer {
     readonly group = new THREE.Group();
     private facilities: readonly Facility[] = [];
@@ -67,10 +60,15 @@ export class FacilityLayer {
     clear(): void {
         this.group.traverse((object) => {
             if (object === this.group) return;
-            const sprite = object as THREE.Sprite;
-            if (sprite.material instanceof THREE.SpriteMaterial) {
-                sprite.material.map?.dispose(); sprite.material.dispose();
-            }
+            const renderable = object as THREE.Mesh | THREE.Sprite;
+            if ('geometry' in renderable) renderable.geometry.dispose();
+            const material = renderable.material;
+            if (!material) return;
+            const materials = Array.isArray(material) ? material : [material];
+            materials.forEach((item) => {
+                if ('map' in item && item.map instanceof THREE.Texture) item.map.dispose();
+                item.dispose();
+            });
         });
         this.group.clear();
     }
@@ -85,12 +83,12 @@ export class FacilityLayer {
             const world = uvToWorldPoint(facility.position);
             const surfaceY = Math.max(0, this.sampleHeight(facility.position.u, facility.position.v));
             const item = new THREE.Group();
-            item.position.set(world.x, surfaceY + 0.025, world.z);
+            item.position.set(world.x, surfaceY + 0.006, world.z);
             item.userData.facilityId = facility.id;
             const layout = facilityVisualLayout(facility.name.length, appearance.size);
 
-            const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(facility, selected), transparent: true, depthWrite: false, depthTest: true }));
-            icon.scale.set(layout.iconScale, layout.iconScale, 1); icon.renderOrder = 9;
+            const icon = createHorizontalFacilityIcon(iconTexture(facility, selected), layout.iconScale);
+            icon.renderOrder = 9;
             item.add(icon);
 
             const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(facility.name, selected), transparent: true, depthWrite: false, depthTest: true }));

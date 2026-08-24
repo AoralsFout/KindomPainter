@@ -6,8 +6,8 @@ describe('facility appearance presets', () => {
         expect(FACILITY_PRESETS.length).toBeGreaterThanOrEqual(24);
         expect(FACILITY_PRESET_CATEGORIES).toEqual(['聚落交通', '军事防御', '人文信仰', '地理资源']);
         expect(new Set(FACILITY_PRESETS.map((item) => item.icon)).size).toBe(FACILITY_PRESETS.length);
-        expect(Math.max(...FACILITY_PRESETS.map((item) => item.size))).toBeLessThanOrEqual(0.4);
-        expect(facilityPreset('city').size).toBe(0.35);
+        expect(new Set(FACILITY_PRESETS.map((item) => item.size))).toEqual(new Set([0.1]));
+        expect(facilityPreset('city').size).toBe(0.1);
     });
 
     it('keeps legacy facilities readable and lets custom appearance win', () => {

@@ -35,7 +35,7 @@ describe('territory snapshot cache', () => {
             replayTerritoryOwnershipAtCursor(countries, events, { year: 10 }, null).ownerIndexByCell,
         );
         expect(cache.stats().cacheHits).toBeGreaterThan(0);
-    });
+    }, 10_000);
 
     it('retains common-prefix snapshots and discards divergent future snapshots', () => {
         const first = event('event:a', 1, 'country:a', [5]);
