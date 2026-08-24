@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
-    "test": "vitest run --maxWorkers=2",
-    "test:watch": "vitest",
+    "test": "vitest run --maxWorkers=2 --exclude=e2e/**",
+    "test:watch": "vitest --exclude=e2e/**",
     "test:performance": "vitest run src/performance/performanceBaseline.test.ts --maxWorkers=1 --reporter=verbose",
     "test:e2e": "playwright test",
     "check": "run-s test type-check build-only"
