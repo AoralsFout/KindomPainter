@@ -214,6 +214,13 @@ watch([selectedFacilityId, selectedPathId, selectedAnnotationId, currentDate, cu
     contentRemovalError.value = '';
 });
 
+watch([selectedFacility, selectedPath, selectedAnnotation], (content) => {
+    if (!content.some((item) => item !== null)) return;
+    contentRemovalConfirmation.value = null;
+    contentRemovalStatus.value = '';
+    contentRemovalError.value = '';
+});
+
 function saveFacilitySize(): void {
     const facility = selectedFacility.value;
     const appearance = selectedFacilityAppearance.value;
