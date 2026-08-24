@@ -23,6 +23,7 @@ describe('facilityVisualLayout', () => {
         const layout = facilityVisualLayout(6, 0.1);
 
         expect(layout.iconOffsetY).toBeGreaterThan(0);
+        expect(layout.iconOffsetY).toBeLessThan(layout.iconScale / 2);
         expect(layout.labelOffsetY - layout.labelHeight / 2).toBeGreaterThan(layout.iconOffsetY);
     });
 

@@ -1,4 +1,5 @@
 export const FACILITY_ICON_WORLD_SCALE = 0.24;
+export const FACILITY_ICON_FLOAT_OFFSET = 0.06;
 
 export interface FacilityVisualLayout {
     readonly iconScale: number;
@@ -10,7 +11,7 @@ export interface FacilityVisualLayout {
 
 export function facilityVisualLayout(nameLength: number, size: number): FacilityVisualLayout {
     const iconScale = FACILITY_ICON_WORLD_SCALE * size;
-    const iconOffsetY = FACILITY_ICON_WORLD_SCALE * 0.72 * size;
+    const iconOffsetY = FACILITY_ICON_FLOAT_OFFSET * size;
     return {
         iconScale,
         iconOffsetY,

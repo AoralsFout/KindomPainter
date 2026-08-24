@@ -94,7 +94,7 @@ export class FacilityLayer {
                 selected,
             );
             leader.position.copy(item.position);
-            leader.renderOrder = 9;
+            leader.renderOrder = 8;
             this.group.add(leader);
 
             const icon = createHorizontalFacilityIcon(iconTexture(facility, selected), layout.iconScale);
