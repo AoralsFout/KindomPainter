@@ -12,6 +12,7 @@
     "test": "vitest run --maxWorkers=2",
     "test:watch": "vitest",
     "test:performance": "vitest run src/performance/performanceBaseline.test.ts --maxWorkers=1 --reporter=verbose",
+    "test:e2e": "playwright test",
     "check": "run-s test type-check build-only"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "vue-router": "^5.2.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
     "@tsconfig/node24": "^24.0.4",
     "@types/node": "^24.13.3",
     "@types/three": "^0.185.4",
