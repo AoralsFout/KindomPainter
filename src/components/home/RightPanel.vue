@@ -24,7 +24,8 @@ import {
     type FacilityPreset,
 } from '@/domain/facilityAppearance';
 import { PATH_KIND_LABELS } from '@/domain/path';
-import type { PathKind } from '@/domain/model';
+import type { PathKind, TextAnnotationPlacement } from '@/domain/model';
+import { DEFAULT_TEXT_ANNOTATION_SIZE } from '@/domain/annotation';
 
 const editorStore = useEditorStore();
 const countryCreationStore = useCountryCreationStore();
@@ -100,7 +101,8 @@ const annotationInspectorVisible = computed(() => (
 ));
 const annotationLabelDraft = ref('');
 const annotationNotesDraft = ref('');
-const annotationSizeDraft = ref(1);
+const annotationSizeDraft = ref(DEFAULT_TEXT_ANNOTATION_SIZE);
+const annotationPlacementDraft = ref<TextAnnotationPlacement>('floating');
 const annotationEditStatus = ref('');
 const annotationEditError = ref('');
 const facilitySizeDraft = ref(0.1);
@@ -190,7 +192,8 @@ watch([selectedAnnotationId, currentDate, currentEventId], () => {
     const annotation = selectedAnnotation.value;
     annotationLabelDraft.value = annotation?.kind === 'text' ? annotation.text : annotation?.name ?? '';
     annotationNotesDraft.value = annotation?.notes ?? '';
-    annotationSizeDraft.value = annotation?.kind === 'text' ? annotation.size ?? 1 : 1;
+    annotationSizeDraft.value = annotation?.kind === 'text' ? annotation.size ?? 1 : DEFAULT_TEXT_ANNOTATION_SIZE;
+    annotationPlacementDraft.value = annotation?.kind === 'text' ? annotation.placement ?? 'floating' : 'floating';
     annotationEditStatus.value = '';
     annotationEditError.value = '';
 }, { immediate: true });
@@ -230,7 +233,13 @@ function saveAnnotation(): void {
         projectStore.commitWorldAnnotation({
             annotationId: annotation.id,
             annotation: annotation.kind === 'text'
-                ? { ...annotation, text: annotationLabelDraft.value, size: annotationSizeDraft.value, notes: annotationNotesDraft.value }
+                ? {
+                    ...annotation,
+                    text: annotationLabelDraft.value,
+                    size: annotationSizeDraft.value,
+                    placement: annotationPlacementDraft.value,
+                    notes: annotationNotesDraft.value,
+                }
                 : { ...annotation, name: annotationLabelDraft.value, notes: annotationNotesDraft.value },
         });
         annotationEditError.value = '';
@@ -452,11 +461,20 @@ function retainHistoryAndApply(): void {
                         <span>备注</span>
                         <textarea v-model="annotationNotesDraft" rows="4" aria-label="标注检查器备注"></textarea>
                     </label>
-                    <label v-if="selectedAnnotation.kind === 'text'" class="slider-field compact-slider">
-                        <span>文字大小</span>
-                        <input v-model.number="annotationSizeDraft" type="range" min="0.5" max="4" step="0.1" aria-label="检查器文字大小" />
-                        <output>{{ annotationSizeDraft.toFixed(1) }}×</output>
-                    </label>
+                    <template v-if="selectedAnnotation.kind === 'text'">
+                        <label class="stacked-field">
+                            <span>文字大小（倍率）</span>
+                            <input v-model.number="annotationSizeDraft" type="number" step="any" inputmode="decimal" aria-label="检查器文字大小" />
+                            <small>可输入任意大于 0 的数值</small>
+                        </label>
+                        <div class="stacked-field">
+                            <span>文字布局</span>
+                            <div class="segmented annotation-kind" aria-label="检查器文字布局">
+                                <button type="button" class="seg-btn" :class="{ active: annotationPlacementDraft === 'floating' }" @click="annotationPlacementDraft = 'floating'">悬浮</button>
+                                <button type="button" class="seg-btn" :class="{ active: annotationPlacementDraft === 'ground' }" @click="annotationPlacementDraft = 'ground'">贴地</button>
+                            </div>
+                        </div>
+                    </template>
                     <p v-if="annotationEditError" class="message error" role="alert">{{ annotationEditError }}</p>
                     <p v-if="annotationEditStatus" class="message success" role="status">{{ annotationEditStatus }}</p>
                     <button class="primary-btn" type="submit">保存为当前年份事件</button>
@@ -759,11 +777,20 @@ function retainHistoryAndApply(): void {
                         <span>备注</span>
                         <textarea v-model="editorStore.arrow.notes" rows="4" maxlength="400" aria-label="标注备注"></textarea>
                     </label>
-                    <label v-if="editorStore.arrow.kind === 'text'" class="slider-field compact-slider">
-                        <span>文字大小</span>
-                        <input v-model.number="editorStore.arrow.textSize" type="range" min="0.5" max="4" step="0.1" aria-label="文字大小" />
-                        <output>{{ editorStore.arrow.textSize.toFixed(1) }}×</output>
-                    </label>
+                    <template v-if="editorStore.arrow.kind === 'text'">
+                        <label class="stacked-field">
+                            <span>文字大小（倍率）</span>
+                            <input v-model.number="editorStore.arrow.textSize" type="number" step="any" inputmode="decimal" aria-label="文字大小" />
+                            <small>可输入任意大于 0 的数值</small>
+                        </label>
+                        <div class="stacked-field">
+                            <span>文字布局</span>
+                            <div class="segmented annotation-kind" aria-label="文字布局">
+                                <button type="button" class="seg-btn" :class="{ active: editorStore.arrow.textPlacement === 'floating' }" @click="editorStore.arrow.textPlacement = 'floating'">悬浮</button>
+                                <button type="button" class="seg-btn" :class="{ active: editorStore.arrow.textPlacement === 'ground' }" @click="editorStore.arrow.textPlacement = 'ground'">贴地</button>
+                            </div>
+                        </div>
+                    </template>
                     <div class="rule-card">
                         <strong>只表达叙事</strong>
                         <p v-if="editorStore.arrow.kind === 'arrow'">依次单击起点和终点创建箭头；它不会触发移动或游戏指令。</p>
@@ -1049,10 +1076,6 @@ function retainHistoryAndApply(): void {
     border-color: #3f6fd8;
     box-shadow: 0 0 0 1px rgb(63 111 216 / 18%);
     background: rgb(63 111 216 / 8%);
-}
-
-.compact-slider {
-    grid-template-columns: 5.2vw 1fr 2.7vw;
 }
 
 .facility-notes {

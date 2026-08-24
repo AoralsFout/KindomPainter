@@ -1,11 +1,13 @@
 import { validateWorldProject, WorldProjectCodecError } from './codec';
 import { createUniqueEntityId } from './identity';
-import type { EntityId, NormalizedPoint, TimelineEvent, WorldAnnotation, WorldDate, WorldProject } from './model';
+import type { EntityId, NormalizedPoint, TextAnnotationPlacement, TimelineEvent, WorldAnnotation, WorldDate, WorldProject } from './model';
 import { isValidWorldDate, nextTimelineEventOrder, sortTimelineEvents } from './timeline';
 
 export type AnnotationDraft =
     | { kind: 'arrow'; name?: string; points: readonly NormalizedPoint[]; notes?: string }
-    | { kind: 'text'; text: string; position: NormalizedPoint; size?: number; notes?: string };
+    | { kind: 'text'; text: string; position: NormalizedPoint; size?: number; placement?: TextAnnotationPlacement; notes?: string };
+
+export const DEFAULT_TEXT_ANNOTATION_SIZE = 0.1;
 
 export interface AppendAnnotationInput {
     readonly project: WorldProject;
@@ -48,9 +50,10 @@ export function appendWorldAnnotation(input: AppendAnnotationInput): {
     let label: string;
     if (input.annotation.kind === 'text') {
         const text = cleanText(input.annotation.text, '文字标注', true)!;
-        const size = input.annotation.size ?? 1;
-        if (!Number.isFinite(size) || size < 0.5 || size > 4) throw new RangeError('文字大小必须在 0.5 到 4 之间');
-        annotation = { id: annotationId, kind: 'text', text, position: assertPoint(input.annotation.position), size, ...(input.annotation.notes?.trim() ? { notes: input.annotation.notes.trim() } : {}) };
+        const size = input.annotation.size ?? DEFAULT_TEXT_ANNOTATION_SIZE;
+        if (!Number.isFinite(size) || size <= 0) throw new RangeError('文字大小必须是大于 0 的有限数值');
+        const placement = input.annotation.placement ?? 'floating';
+        annotation = { id: annotationId, kind: 'text', text, position: assertPoint(input.annotation.position), size, placement, ...(input.annotation.notes?.trim() ? { notes: input.annotation.notes.trim() } : {}) };
         label = text;
     } else {
         const points = input.annotation.points.map(assertPoint);

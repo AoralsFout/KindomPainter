@@ -12,6 +12,7 @@ import type {
     ToolId,
 } from '@/types/editor';
 import { facilityPreset } from '@/domain/facilityAppearance';
+import { DEFAULT_TEXT_ANNOTATION_SIZE } from '@/domain/annotation';
 
 // 编辑器瞬态状态：当前工具和尚未进入领域模型的显示选项。
 export const useEditorStore = defineStore('editor', () => {
@@ -27,7 +28,13 @@ export const useEditorStore = defineStore('editor', () => {
     const contentPlacementError = ref('');
     const contentPlacementStatus = ref('');
     const path = reactive<PathBrushOptions>({ name: '', kind: 'road', notes: '' });
-    const arrow = reactive<ArrowBrushOptions>({ kind: 'arrow', label: '', notes: '', textSize: 1 });
+    const arrow = reactive<ArrowBrushOptions>({
+        kind: 'arrow',
+        label: '',
+        notes: '',
+        textSize: DEFAULT_TEXT_ANNOTATION_SIZE,
+        textPlacement: 'floating',
+    });
 
     const selectTool = (tool: ToolId) => {
         activeTool.value = tool;

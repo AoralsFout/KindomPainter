@@ -297,7 +297,12 @@ function validateAnnotation(
     } else if (value.kind === 'text') {
         validateRequiredString(value.text, `${path}.text`, issues);
         validatePoint(value.position, `${path}.position`, issues);
-        if (value.size !== undefined) validateFiniteNumber(value.size, `${path}.size`, issues, { min: 0.5, max: 4 });
+        if (value.size !== undefined && (typeof value.size !== 'number' || !Number.isFinite(value.size) || value.size <= 0)) {
+            addIssue(issues, `${path}.size`, '文字大小必须是大于 0 的有限数字');
+        }
+        if (value.placement !== undefined && value.placement !== 'floating' && value.placement !== 'ground') {
+            addIssue(issues, `${path}.placement`, '文字布局无效');
+        }
     } else {
         addIssue(issues, `${path}.kind`, '标注类型无效');
     }

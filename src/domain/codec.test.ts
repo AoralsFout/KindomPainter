@@ -96,6 +96,30 @@ describe('world project codec', () => {
         );
     });
 
+    it('rejects invalid text placement and non-positive text sizes', () => {
+        const project = makeEmptyProjectFixture();
+        project.branches[0]!.events.push({
+            id: 'event:text', at: { year: 0 }, order: 0, title: '损坏文字', tags: ['标注'], relatedCountryIds: [],
+            changes: [{
+                type: 'annotation-upsert',
+                annotation: { id: 'annotation:text', kind: 'text', text: '损坏', position: { u: 0.5, v: 0.5 }, size: 0.1, placement: 'floating' },
+            }],
+        });
+        const change = project.branches[0]!.events[0]!.changes[0];
+        if (!change || change.type !== 'annotation-upsert' || change.annotation.kind !== 'text') throw new Error('测试夹具缺少文字标注');
+        change.annotation.size = 0;
+        (change.annotation as unknown as { placement: string }).placement = 'billboard';
+
+        const result = validateWorldProject(project);
+
+        expect(result.valid).toBe(false);
+        if (result.valid) return;
+        expect(result.issues).toEqual(expect.arrayContaining([
+            expect.objectContaining({ path: expect.stringContaining('.size') }),
+            expect.objectContaining({ path: expect.stringContaining('.placement') }),
+        ]));
+    });
+
     it('rejects territory runs that cross the fixed grid or are not canonical', () => {
         const outside = projectWithTerritoryEvent();
         const outsideChange = outside.branches[0]!.events[0]!.changes[0];

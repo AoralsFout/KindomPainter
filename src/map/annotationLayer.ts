@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldAnnotation } from '@/domain/model';
 import { uvToWorldPoint } from './mapCoordinates';
 import { createGroundArrowGeometry } from './groundArrowGeometry';
+import { annotationTextLayout, createGroundTextGeometry } from './annotationTextVisual';
 
 export class AnnotationLayer {
     readonly group = new THREE.Group();
@@ -56,16 +57,35 @@ export class AnnotationLayer {
 
     private addText(annotation: Extract<WorldAnnotation, { kind: 'text' }>, selected: boolean): void {
         const canvas = document.createElement('canvas');
-        canvas.width = 512; canvas.height = 128;
-        const context = canvas.getContext('2d')!;
+        canvas.height = 128;
+        let context = canvas.getContext('2d')!;
+        context.font = '600 48px sans-serif';
+        canvas.width = Math.max(128, Math.ceil(context.measureText(annotation.text).width + 48));
+        context = canvas.getContext('2d')!;
         context.font = '600 48px sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
-        context.lineWidth = 10; context.strokeStyle = 'rgba(20,28,38,.9)'; context.strokeText(annotation.text, 256, 64);
-        context.fillStyle = selected ? '#ffffff' : '#ffe7a3'; context.fillText(annotation.text, 256, 64);
+        context.lineJoin = 'round';
+        context.lineWidth = 10; context.strokeStyle = 'rgba(20,28,38,.9)'; context.strokeText(annotation.text, canvas.width / 2, 64);
+        context.fillStyle = selected ? '#ffffff' : '#ffe7a3'; context.fillText(annotation.text, canvas.width / 2, 64);
         const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: true }));
         const size = annotation.size ?? 1;
+        const layout = annotationTextLayout(canvas.width / canvas.height, size);
+        if ((annotation.placement ?? 'floating') === 'ground') {
+            const geometry = createGroundTextGeometry(annotation.position, layout, this.sampleHeight);
+            const material = new THREE.MeshBasicMaterial({
+                map: texture, transparent: true, depthWrite: false, depthTest: true,
+                toneMapped: false, side: THREE.DoubleSide,
+                polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+            });
+            const mesh = new THREE.Mesh(geometry, material);
+            const world = uvToWorldPoint(annotation.position);
+            mesh.position.set(world.x, 0, world.z);
+            mesh.renderOrder = 9; mesh.userData.annotationId = annotation.id;
+            this.group.add(mesh);
+            return;
+        }
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: true }));
         sprite.position.copy(this.surface(annotation.position)); sprite.position.y += 0.12 * size;
-        sprite.scale.set(1.6 * size, 0.4 * size, 1); sprite.renderOrder = 9; sprite.userData.annotationId = annotation.id;
+        sprite.scale.set(layout.worldWidth, layout.worldHeight, 1); sprite.renderOrder = 9; sprite.userData.annotationId = annotation.id;
         this.group.add(sprite);
     }
 

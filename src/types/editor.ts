@@ -1,5 +1,5 @@
 // 底部工具栏的可用工具
-import type { FacilityIcon, PathKind } from '@/domain/model';
+import type { FacilityIcon, PathKind, TextAnnotationPlacement } from '@/domain/model';
 
 export type ToolId = 'cursor' | 'country' | 'facility' | 'path' | 'arrow';
 export type RightPanelTab = 'inspector' | 'terrain' | 'display';
@@ -39,4 +39,5 @@ export interface ArrowBrushOptions {
     label: string;
     notes: string;
     textSize: number;
+    textPlacement: TextAnnotationPlacement;
 }

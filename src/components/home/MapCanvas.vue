@@ -155,7 +155,8 @@ function handlePointerDown(event: PointerEvent): void {
             if (store.arrow.kind === 'text') {
                 const annotation = projectStore.commitWorldAnnotation({ annotation: {
                     kind: 'text', text: store.arrow.label,
-                    position: { u: pick.u, v: pick.v }, size: store.arrow.textSize, notes: store.arrow.notes,
+                    position: { u: pick.u, v: pick.v }, size: store.arrow.textSize,
+                    placement: store.arrow.textPlacement, notes: store.arrow.notes,
                 } });
                 countrySelectionStore.clearSelection();
                 contentSelectionStore.selectAnnotation(annotation.id);

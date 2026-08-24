@@ -106,12 +106,16 @@ export interface ArrowAnnotation {
     notes?: string;
 }
 
+export type TextAnnotationPlacement = 'floating' | 'ground';
+
 export interface TextAnnotation {
     id: EntityId;
     kind: 'text';
     text: string;
     position: NormalizedPoint;
     size?: number;
+    /** 旧项目省略时仍按原有悬浮方式渲染。 */
+    placement?: TextAnnotationPlacement;
     notes?: string;
 }
 
