@@ -21,6 +21,7 @@ const shortcuts: Readonly<Record<ToolId, string>> = Object.freeze({
                 :key="tool.id"
                 class="tool-item"
                 :class="{ active: activeTool === tool.id }"
+                :aria-pressed="activeTool === tool.id"
                 :title="`${tool.hint}（${shortcuts[tool.id]}）`"
                 @click="selectTool(tool.id)"
             >
@@ -85,7 +86,7 @@ const shortcuts: Readonly<Record<ToolId, string>> = Object.freeze({
 }
 
 .tool-item-title {
-    font-size: 0.68vw;
+    font-size: clamp(.68rem, .68vw, .8rem);
     white-space: nowrap;
 }
 </style>

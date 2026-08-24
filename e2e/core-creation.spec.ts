@@ -61,14 +61,14 @@ test('建立、扩张、失地、分支、恢复与导出串联通过', async ({
     await seedProject(page);
 
     await expect(page.getByRole('button', { name: '主世界线 3 个事件' })).toBeVisible();
-    await page.getByRole('button', { name: /^历史 3$/ }).click();
+    await page.getByRole('tab', { name: /^历史 3$/ }).click();
     const history = page.getByLabel('历史事件列表');
     await expect(history.getByRole('button')).toHaveCount(3);
     await expect(history).toContainText('建立黎明王国');
     await expect(history).toContainText('向东扩张');
     await history.getByRole('button', { name: /东境失地/ }).click();
 
-    await page.getByRole('button', { name: '世界', exact: true }).click();
+    await page.getByRole('tab', { name: '世界', exact: true }).click();
     await page.getByRole('button', { name: '+ 分支' }).click();
     await page.getByLabel('世界线名称').fill('和平世界线');
     await page.getByRole('button', { name: '创建并切换' }).click();
@@ -82,7 +82,7 @@ test('建立、扩张、失地、分支、恢复与导出串联通过', async ({
     expect(box).not.toBeNull();
     await canvas.click({ position: { x: box!.width / 2, y: box!.height / 2 } });
     await expect(page.getByText(/已放置文字标注“仅分支可见”/)).toBeVisible();
-    await page.getByRole('button', { name: '世界', exact: true }).click();
+    await page.getByRole('tab', { name: '世界', exact: true }).click();
     await expect(page.getByRole('button', { name: '和平世界线 4 个事件' })).toBeVisible();
     await page.getByRole('button', { name: '主世界线 3 个事件' }).click();
     await expect(page.getByRole('button', { name: '主世界线 3 个事件' })).toHaveClass(/active/);

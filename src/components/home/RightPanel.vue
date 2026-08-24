@@ -467,8 +467,8 @@ function retainHistoryAndApply(): void {
 
 <template>
     <aside class="right-panel panel">
-        <nav class="panel-tabs" aria-label="右侧面板">
-            <button v-for="tab in TABS" :key="tab.id" type="button" :class="{ active: rightPanelTab === tab.id }"
+        <nav class="panel-tabs" aria-label="右侧面板" role="tablist">
+            <button v-for="tab in TABS" :key="tab.id" type="button" role="tab" :aria-selected="rightPanelTab === tab.id" :class="{ active: rightPanelTab === tab.id }"
                 @click="openTab(tab.id)">
                 {{ tab.label }}
             </button>

@@ -60,7 +60,7 @@ const contentLegend = computed(() => [
     pointer-events: none;
     transition: right .24s cubic-bezier(.4, 0, .2, 1);
 }
-.map-legend.right-expanded { right: 21.5vw; }
+.map-legend.right-expanded { right: calc(var(--side-panel-width) + 1.5rem); }
 .map-legend > strong { font-size: .72rem; }
 .map-legend small { color: #64748b; font-size: .64rem; }
 .legend-countries { display: flex; max-height: 7rem; flex-direction: column; gap: .3rem; overflow: hidden; }

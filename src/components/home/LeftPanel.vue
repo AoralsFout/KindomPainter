@@ -103,11 +103,11 @@ function submitBranchForm(): void {
 
 <template>
     <aside class="left-panel panel">
-        <nav class="panel-tabs" aria-label="左侧面板">
-            <button type="button" :class="{ active: activeTab === 'world' }" @click="activeTab = 'world'">
+        <nav class="panel-tabs" aria-label="左侧面板" role="tablist">
+            <button type="button" role="tab" :aria-selected="activeTab === 'world'" :class="{ active: activeTab === 'world' }" @click="activeTab = 'world'">
                 世界
             </button>
-            <button type="button" :class="{ active: activeTab === 'history' }" @click="activeTab = 'history'">
+            <button type="button" role="tab" :aria-selected="activeTab === 'history'" :class="{ active: activeTab === 'history' }" @click="activeTab = 'history'">
                 历史 <span class="tab-count">{{ timelineEvents.length }}</span>
             </button>
         </nav>

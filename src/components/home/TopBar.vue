@@ -115,6 +115,8 @@ function exportPng(): void {
     align-items: center;
     justify-content: space-between;
     padding: 0 1vw;
+    gap: .75rem;
+    min-width: 0;
 }
 
 .app-title {
@@ -122,13 +124,13 @@ function exportPng(): void {
     display: flex;
     align-items: baseline;
     gap: 0.6vw;
-    font-size: 1.1vw;
+    font-size: clamp(1rem, 1.1vw, 1.25rem);
     font-weight: 700;
     color: #1f2937;
 }
 
 .app-subtitle {
-    font-size: 0.7vw;
+    font-size: clamp(.68rem, .7vw, .8rem);
     font-weight: 400;
     color: #6b7280;
 }
@@ -137,6 +139,8 @@ function exportPng(): void {
     display: flex;
     align-items: center;
     gap: 0.6vw;
+    min-width: 0;
+    overflow-x: auto;
     pointer-events: auto;
 }
 
@@ -146,7 +150,7 @@ function exportPng(): void {
     border-radius: 0.35vw;
     color: #315cae;
     background: rgb(255 255 255 / 78%);
-    font-size: 0.64vw;
+    font-size: clamp(.68rem, .64vw, .76rem);
     cursor: pointer;
 }
 
@@ -159,7 +163,7 @@ function exportPng(): void {
     border-radius: 0.35vw;
     color: #49617f;
     background: rgb(255 255 255 / 78%);
-    font-size: 0.62vw;
+    font-size: clamp(.68rem, .62vw, .74rem);
 }
 
 .file-input { display: none; }
@@ -205,4 +209,10 @@ function exportPng(): void {
 .error-recovery { position: absolute; top: 3.2rem; right: 1rem; z-index: 80; display: grid; grid-template-columns: auto minmax(12rem, 24rem) auto auto; gap: .55rem; align-items: center; padding: .6rem .7rem; border: 1px solid #e3a6a6; border-radius: .55rem; color: #7f1d1d; background: #fff7f7; box-shadow: 0 .4rem 1rem rgb(15 23 42 / 15%); font-size: .68rem; pointer-events: auto; }
 .error-recovery span { color: #7c4750; line-height: 1.4; }
 .error-recovery button { border: 1px solid #d7a1a1; border-radius: .35rem; padding: .25rem .45rem; color: #8f2f37; background: #fff; cursor: pointer; }
+
+@media (max-width: 1100px) {
+    .app-subtitle { display: none; }
+    .top-actions { gap: .3rem; }
+    .top-bar { padding-inline: .65rem; }
+}
 </style>

@@ -7,6 +7,18 @@
     font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
+.panel button,
+.panel input,
+.panel select,
+.panel textarea,
+.panel label,
+.panel small {
+    font-size: clamp(.68rem, .7vw, .82rem) !important;
+}
+
+.panel h2 { font-size: clamp(.9rem, .95vw, 1.05rem) !important; }
+.panel h3 { font-size: clamp(.72rem, .76vw, .9rem) !important; }
+
 .panel-header {
     display: flex;
     align-items: center;

@@ -72,6 +72,9 @@ async function handlePngExport(request: { options: MapExportOptions; complete: (
 
 <style scoped>
 .home-container {
+    --side-panel-width: clamp(15rem, 20vw, 22rem);
+    --top-bar-height: clamp(3.25rem, 4vw, 4rem);
+    --toolbar-height: clamp(4.5rem, 5vw, 5.5rem);
     position: relative;
     height: 100vh;
     width: 100vw;
@@ -88,20 +91,20 @@ async function handlePngExport(request: { options: MapExportOptions; complete: (
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-rows: 3vw 1fr 4.5vw;
+    grid-template-rows: var(--top-bar-height) 1fr var(--toolbar-height);
     pointer-events: none;
     user-select: none;
 }
 
 .ui-mid {
     display: grid;
-    grid-template-columns: 20vw minmax(0, 1fr) 20vw;
+    grid-template-columns: var(--side-panel-width) minmax(0, 1fr) var(--side-panel-width);
     min-height: 0;
     transition: grid-template-columns .24s cubic-bezier(.4, 0, .2, 1);
 }
 
-.ui-mid.left-collapsed { grid-template-columns: 0 minmax(0, 1fr) 20vw; }
-.ui-mid.right-collapsed { grid-template-columns: 20vw minmax(0, 1fr) 0; }
+.ui-mid.left-collapsed { grid-template-columns: 0 minmax(0, 1fr) var(--side-panel-width); }
+.ui-mid.right-collapsed { grid-template-columns: var(--side-panel-width) minmax(0, 1fr) 0; }
 .ui-mid.left-collapsed.right-collapsed { grid-template-columns: 0 minmax(0, 1fr) 0; }
 
 .ui-center {
@@ -127,7 +130,7 @@ async function handlePngExport(request: { options: MapExportOptions; complete: (
 }
 
 .side-panel {
-    width: 20vw;
+    width: var(--side-panel-width);
     height: 100%;
     flex: none;
     box-sizing: border-box;
@@ -180,8 +183,12 @@ async function handlePngExport(request: { options: MapExportOptions; complete: (
     transform: translateY(-50%);
     transition: left .24s cubic-bezier(.4, 0, .2, 1), right .24s cubic-bezier(.4, 0, .2, 1), background .15s ease;
 }
-.left-toggle { left: 20vw; border-radius: 0 .4rem .4rem 0; }
+.left-toggle { left: var(--side-panel-width); border-radius: 0 .4rem .4rem 0; }
 .left-toggle.collapsed { left: 0; }
-.right-toggle { right: 20vw; border-radius: .4rem 0 0 .4rem; }
+.right-toggle { right: var(--side-panel-width); border-radius: .4rem 0 0 .4rem; }
 .right-toggle.collapsed { right: 0; }
+
+@media (max-width: 900px) {
+    .home-container { --side-panel-width: 14rem; }
+}
 </style>

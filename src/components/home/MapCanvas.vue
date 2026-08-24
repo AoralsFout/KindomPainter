@@ -4,7 +4,9 @@
             ref="canvasRef"
             class="map-canvas"
             tabindex="0"
+            role="application"
             aria-label="世界地图画布"
+            aria-describedby="map-canvas-help"
             :class="{
                 'is-pan-tool': store.activeTool === 'cursor',
                 'is-country-drawing': countryCreationStore.phase === 'drawing' || overlayStore.phase === 'drawing',
@@ -15,6 +17,7 @@
             @pointercancel="handlePointerCancel"
             @lostpointercapture="handlePointerCancel"
         ></canvas>
+        <p id="map-canvas-help" class="visually-hidden">左键拖动平移，滚轮缩放，中键水平旋转；按问号查看完整快捷键。</p>
         <output v-if="terrainPickDebugAvailable && terrainPickDebugEnabled" class="terrain-pick-debug">
             <strong>拾取调试</strong>
             <template v-if="terrainPickDebug">
@@ -303,4 +306,6 @@ function handlePointerCancel(event: PointerEvent): void {
     border-radius: 0.35vw;
     transform: translateX(-50%);
 }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 </style>
